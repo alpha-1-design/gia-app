@@ -19,6 +19,7 @@ import InAppBrowserPanel from './components/browser/InAppBrowserPanel';
 import AppNavigation from './components/AppNavigation';
 import BiometricService from './services/BiometricService';
 import { useProviderStore } from './store/useProviderStore';
+import { providerRegistry } from './services/ProviderRegistry';
 import { healProviderKeys } from './services/credentialRecovery';
 import { useNotificationStore } from './store/useNotificationStore';
 import { logger } from './utils/logger';
@@ -72,11 +73,17 @@ const AgentsModule = lazy(() => import('./modules/AgentsModule'));
 const WriterModule = lazy(() => import('./modules/WriterModule'));
 const PlannerModule = lazy(() => import('./modules/PlannerModule'));
 
-async function checkProviderHealth(provider: string, apiKey: string, model: string): Promise<boolean> {
+async function checkProviderHealth(provider: string, apiKey: string, model: string, baseUrlOverride?: string): Promise<boolean> {
   try {
-    const { providerRegistry } = await import('./services/ProviderRegistry');
-    const baseUrl = providerRegistry.getBaseUrl(provider);
+    const baseUrl = baseUrlOverride || providerRegistry.getBaseUrl(provider);
     if (!baseUrl) return false;
+    if (provider === 'ollama' || provider === 'lmstudio') {
+      const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
+        headers: apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {},
+        signal: AbortSignal.timeout(10000),
+      });
+      return res.ok;
+    }
     if (provider === 'anthropic') {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -573,11 +580,14 @@ const App: React.FC = () => {
     const checkProvider = async () => {
       const { providers, activeProvider } = useProviderStore.getState();
       const cfg = providers[activeProvider];
-      if (!cfg?.apiKey || !navigator.onLine) {
+      const isLocalProvider = activeProvider === 'ollama' || activeProvider === 'lmstudio';
+      if (!cfg?.enabled
+        || (providerRegistry.getNeedsApiKey(activeProvider) && !cfg.apiKey?.trim())
+        || (!navigator.onLine && !isLocalProvider)) {
         useGiaStore.getState().setProviderConnected(false);
         return;
       }
-      checkProviderHealth(activeProvider, cfg.apiKey, cfg.model)
+      checkProviderHealth(activeProvider, cfg.apiKey ?? '', cfg.model, cfg.baseUrl)
         .then(ok => useGiaStore.getState().setProviderConnected(ok))
         .catch(e => { logger.warn('[App] Provider health check network error:', e); useGiaStore.getState().setProviderConnected(false); });
     };
@@ -869,7 +879,9 @@ const App: React.FC = () => {
   const shellReady = (giaHydrated && providersHydrated) || bootGiveUp;
   const legalPending = needsLegalAcceptance(legalVersion);
   const wizardCompleted = typeof window !== 'undefined' && localStorage.getItem('gia-wizard-completed') === 'true';
-  const hasAnyProvider = Object.values(providers).some(p => (p.enabled && !!p.apiKey) || (!p.enabled && !!p.apiKey && p.apiKey.length > 0));
+  const hasAnyProvider = Object.entries(providers).some(([id, p]) =>
+    p.enabled && (!providerRegistry.getNeedsApiKey(id) || !!p.apiKey?.trim())
+  );
   const showSetup = shellReady && !wizardClosed && !legalPending && !wizardCompleted && !hasAnyProvider;
   const showWorkspace = shellReady && !showSetup && !legalPending;
   useLayoutEffect(() => {

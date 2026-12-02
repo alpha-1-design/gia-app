@@ -5,7 +5,7 @@ import { providerRegistry } from '../ProviderRegistry';
 import { useGiaStore } from '../../store/useGiaStore';
 import { corsProxy } from '../CorsProxy';
 import type { BrainRequest, BrainResponse, BrainContext } from './types';
-import { createStreamWatchdog, STREAM_IDLE_TIMEOUT_MS } from './streamWatchdog';
+import { createStreamWatchdog } from './streamWatchdog';
 import { freeTier } from '../FreeTierService';
 import { isNativePlatform } from '../../utils/helpers';
 
@@ -44,6 +44,7 @@ export async function callOpenAICompat(req: BrainRequest, ctx: BrainContext): Pr
   const effectiveModel = req.modelOverride || config.model;
   const baseUrl = (config.baseUrl || definition?.baseUrl || providerRegistry.getBaseUrl(providerId)).replace(/\/+$/, '');
   const label = providerRegistry.getLabel(providerId);
+  const isLocalInferenceProvider = providerId === 'ollama' || providerId === 'lmstudio';
   if (!baseUrl) throw new Error(`Unknown provider: ${providerId}`);
   // Pollinations' keyless endpoint refuses browser-origin requests ("Missing
   // Turnstile token"). In local dev route it through the sandbox server, which
@@ -184,12 +185,12 @@ export async function callOpenAICompat(req: BrainRequest, ctx: BrainContext): Pr
       // Overall wall-clock ceiling only — a legitimately long answer can
       // exceed it while streaming fine. Stalls are caught by the idle watchdog
       // below, which measures time since the last byte.
-      xhr.timeout = 120000;
+      xhr.timeout = isLocalInferenceProvider ? 240000 : 120000;
 
       // Idle-stall guard. xhr.timeout can't fire here: it resets on nothing
       // and a provider that goes silent mid-answer (or dribbles keep-alive
       // bytes) never trips it, leaving the user watching a frozen reply.
-      const stallMessage = () => `${label} stopped sending data for ${STREAM_IDLE_TIMEOUT_MS / 1000}s — the connection stalled. Try again or switch providers.`;
+      const stallMessage = () => `${label} did not respond or stopped sending data — the connection stalled. Try again or switch providers.`;
       const watchdog = createStreamWatchdog({
         onStall: () => {
           watchdog.stop();
@@ -197,6 +198,7 @@ export async function callOpenAICompat(req: BrainRequest, ctx: BrainContext): Pr
           reject(new Error(ctx.friendlyError(label, stallMessage())));
         },
         message: stallMessage,
+        firstByteMs: isLocalInferenceProvider ? 180000 : undefined,
       });
 
       let finishReason = '';

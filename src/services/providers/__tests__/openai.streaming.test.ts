@@ -1,14 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FIRST_BYTE_TIMEOUT_MS } from '../streamWatchdog';
+
+const providerStoreState = vi.hoisted(() => ({
+  activeProvider: 'opencode',
+  providers: {
+    opencode: { apiKey: 'test-key', model: 'deepseek-v4.1-flash', baseUrl: 'https://api.opencode.example/v1' },
+    openrouter: { apiKey: 'router-key', model: 'google/gemma-3-27b-it:free', baseUrl: 'https://api.openrouter.example/v1' },
+    ollama: { apiKey: '', model: 'qwen2.5:3b', baseUrl: 'http://127.0.0.1:11434/v1', enabled: true },
+  },
+}));
 
 vi.mock('../../../store/useProviderStore', () => ({
   useProviderStore: {
-    getState: () => ({
-      activeProvider: 'opencode',
-      providers: {
-        opencode: { apiKey: 'test-key', model: 'deepseek-v4.1-flash', baseUrl: 'https://api.opencode.example/v1' },
-        openrouter: { apiKey: 'router-key', model: 'google/gemma-3-27b-it:free', baseUrl: 'https://api.openrouter.example/v1' },
-      },
-    }),
+    getState: () => providerStoreState,
   },
 }));
 
@@ -39,6 +43,7 @@ class FakeXHR {
   responseText = '';
   responseType = '';
   timeout = 0;
+  aborted = false;
   onprogress: (() => void) | null = null;
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
@@ -50,7 +55,7 @@ class FakeXHR {
   open(_method: string, url: string) { this.url = url; }
   setRequestHeader(k: string, v: string) { this.headers[k] = v; }
   send() { /* test drives events manually */ }
-  abort() { this.onabort?.(); }
+  abort() { this.aborted = true; this.onabort?.(); }
 
   // test helpers
   pushSSE(dataLines: string[]) {
@@ -74,6 +79,7 @@ const ctx = {
 describe('callOpenAICompat — streaming', () => {
   beforeEach(() => {
     FakeXHR.instances = [];
+    providerStoreState.activeProvider = 'opencode';
     proxyUrlMock.mockClear();
     (globalThis as unknown as { XMLHttpRequest: unknown }).XMLHttpRequest = FakeXHR;
   });
@@ -155,5 +161,29 @@ describe('callOpenAICompat — streaming', () => {
 
     await expect(promise).rejects.toThrow();
     expect(FakeXHR.instances.length).toBe(1);
+  });
+
+  it('allows local inference more time before the first byte', async () => {
+    providerStoreState.activeProvider = 'ollama';
+    vi.useFakeTimers();
+    try {
+      const promise = callOpenAICompat(
+        { prompt: 'hi', onStream: () => {} },
+        ctx,
+      );
+
+      await Promise.resolve();
+      const xhr = FakeXHR.instances[0];
+      expect(xhr.timeout).toBe(240000);
+
+      await vi.advanceTimersByTimeAsync(FIRST_BYTE_TIMEOUT_MS);
+      expect(xhr.aborted).toBe(false);
+
+      xhr.pushSSE(['{"choices":[{"delta":{"content":"local"}}]}']);
+      xhr.finish();
+      await expect(promise).resolves.toMatchObject({ provider: 'ollama', text: 'local' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -157,7 +157,9 @@ const ModelSwitcherSheet: React.FC<ModelSwitcherSheetProps> = ({ open, onClose }
               <div className="w-[42%] sm:w-[38%] overflow-y-auto p-2 space-y-1 shrink-0" style={{ borderRight: '1px solid var(--gia-border)' }}>
                 {providerIds.map((pid) => {
                   const cfg = providers[pid];
-                  const connected = !!cfg?.enabled && !!cfg?.apiKey;
+                  const connected = !!cfg?.enabled && (
+                    !providerRegistry.getNeedsApiKey(pid) || !!cfg?.apiKey?.trim()
+                  );
                   const isActive = pid === activeProvider;
                   const isSel = pid === selected;
                   return (

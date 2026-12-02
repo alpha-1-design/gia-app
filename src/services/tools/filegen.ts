@@ -87,7 +87,7 @@ def main():
 
     def add(blob):
         offsets.append(len(out))
-        out += blob
+        out.extend(blob)
 
     add(('1 0 obj\\n<< /Type /Catalog /Pages 2 0 R >>\\nendobj\\n').encode('latin-1'))
     kids = ' '.join('%d 0 R' % (3 + 2 * i) for i in range(n))

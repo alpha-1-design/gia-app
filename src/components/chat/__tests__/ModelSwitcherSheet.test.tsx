@@ -86,4 +86,23 @@ describe('ModelSwitcherSheet', () => {
     );
     expect(refreshBarDirectRowChild).toBe(false);
   });
+
+  it('marks an enabled keyless local provider as connected', () => {
+    useProviderStore.setState({
+      activeProvider: 'ollama',
+      providers: {
+        ollama: {
+          apiKey: '',
+          model: 'qwen2.5:3b',
+          enabled: true,
+          baseUrl: 'http://127.0.0.1:11434/v1',
+        },
+      },
+      availableModels: { ollama: providerRegistry.getModels('ollama') },
+      modelListStatus: { ollama: 'live' },
+    });
+
+    const { getByText } = render(<ModelSwitcherSheet open={true} onClose={() => {}} />);
+    expect(getByText('Active')).toBeTruthy();
+  });
 });
