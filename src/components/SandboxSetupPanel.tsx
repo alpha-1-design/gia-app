@@ -12,10 +12,19 @@ import {
   ChevronDown, ChevronRight, Zap, Settings, Box,
 } from 'lucide-react';
 import { useSandboxSetup } from '../hooks/useSandboxSetup';
+import { useMCPStore, type MCPConnectionState } from '../store/useMCPStore';
+import MCPManager from '../services/MCPManager';
 import ShellPanel from './ShellPanel';
 import { runFullInstall, runUpdatePackages, parseInstalledPackageNames, tailOutput, confirmPackageInstalled, toDistroPackage } from '../services/terminalInstall';
 
 type Tab = 'system' | 'shell' | 'packages' | 'workspace' | 'mcp';
+
+interface DirEntry {
+  name: string;
+  kind: 'dir' | 'file';
+}
+
+const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 // ---------------------------------------------------------------------------
 // Package categories (Kai-style grouped sections)
@@ -99,7 +108,7 @@ const WORKSPACE_FOLDERS = [
   { path: 'tools', label: 'Tools', desc: 'Custom binaries & tools' },
 ];
 
-const MCP_CATALOG = [
+const MCP_SUGGESTIONS = [
   { name: 'filesystem', label: 'Filesystem', desc: 'Read/write local files', url: 'https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem' },
   { name: 'github', label: 'GitHub', desc: 'GitHub API integration', url: 'https://github.com/modelcontextprotocol/servers/tree/main/src/github' },
   { name: 'postgres', label: 'PostgreSQL', desc: 'Database queries', url: 'https://github.com/modelcontextprotocol/servers/tree/main/src/postgres' },
@@ -136,6 +145,43 @@ export default function SandboxSetupPanel() {
   const [selectedOS, setSelectedOS] = useState<'alpine' | 'ubuntu'>('alpine');
   const [workspaceInfo, setWorkspaceInfo] = useState<Record<string, { exists: boolean; count: number }>>({});
   const [workspaceInfoLoading, setWorkspaceInfoLoading] = useState(false);
+  const [mcpBusy, setMcpBusy] = useState<string | null>(null);
+  const [dirPath, setDirPath] = useState('');
+  const [dirEntries, setDirEntries] = useState<DirEntry[]>([]);
+  const [dirLoading, setDirLoading] = useState(false);
+  const [dirError, setDirError] = useState<string | null>(null);
+
+  const mcpServers = useMCPStore((s) => s.servers);
+  const mcpConnections = useMCPStore((s) => s.connections);
+  const addMCPServer = useMCPStore((s) => s.addServer);
+  const removeMCPServer = useMCPStore((s) => s.removeServer);
+
+  const toggleMCP = useCallback(async (id: string) => {
+    const conn = mcpConnections[id];
+    const connected = conn?.status === 'connected' || conn?.status === 'connecting';
+    setMcpBusy(id);
+    try {
+      if (connected) {
+        await MCPManager.disconnect(id);
+      } else {
+        await MCPManager.connect(id);
+      }
+    } finally {
+      setMcpBusy(null);
+    }
+  }, [mcpConnections]);
+
+  const installSuggestedMCP = useCallback((suggestion: typeof MCP_SUGGESTIONS[number]) => {
+    addMCPServer({
+      name: suggestion.label,
+      transport: 'sse',
+      url: suggestion.url,
+      command: '',
+      args: [],
+      enabled: true,
+      autoConnect: false,
+    });
+  }, [addMCPServer]);
 
   const logRef = useRef<HTMLDivElement>(null);
   const rootfsBusy = isInstalling || fullInstalling || updating;
@@ -184,6 +230,43 @@ export default function SandboxSetupPanel() {
   useEffect(() => {
     if (tab === 'workspace') refreshWorkspaceInfo();
   }, [tab, refreshWorkspaceInfo]);
+
+  // Real read-only directory browser over /workspace. Listings come from
+  // `find -maxdepth 1` inside the rootfs rather than trusting the plugin's
+  // capability set; names are printed with a leading . or d marker so a file
+  // called "dir" can't be mistaken for a folder.
+  const browseDir = useCallback(async (relPath: string) => {
+    if (!setupStatus?.installed) return;
+    setDirLoading(true);
+    setDirError(null);
+    setDirPath(relPath);
+    try {
+      const target = `/workspace${relPath ? `/${relPath}` : ''}`;
+      const result = await execCommand(
+        `if [ -d ${shellQuote(target)} ]; then find ${shellQuote(target)} -maxdepth 1 -mindepth 1 -printf '%y %f\\n' 2>/dev/null; else echo MISSING; fi`,
+        10000,
+      );
+      const lines = (result?.output || '').split('\n').map(l => l.trim()).filter(Boolean);
+      if (lines.includes('MISSING')) {
+        setDirError('That folder does not exist yet.');
+        setDirEntries([]);
+      } else {
+        const entries: DirEntry[] = lines
+          .map(line => {
+            const kind = line.startsWith('d') ? 'dir' as const : 'file' as const;
+            return { kind, name: line.slice(2) };
+          })
+          .filter(e => e.name && e.name !== '.' && e.name !== '..')
+          .sort((a, b) => (a.kind !== b.kind ? (a.kind === 'dir' ? -1 : 1) : a.name.localeCompare(b.name)));
+        setDirEntries(entries);
+      }
+    } catch (e) {
+      setDirError(e instanceof Error ? e.message : 'Could not read that folder');
+      setDirEntries([]);
+    } finally {
+      setDirLoading(false);
+    }
+  }, [execCommand, setupStatus?.installed]);
 
   const refreshInstalled = useCallback(async () => {
     // The native plugin rejects every call while the rootfs is missing
@@ -275,7 +358,7 @@ export default function SandboxSetupPanel() {
     }
   }, [execCommand, appendLog, setupStatus?.os, refreshInstalled]);
 
-  const handleRootfsAction = useCallback(async (os: 'alpine' | 'ubuntu') => {
+  const handleRootfsAction = useCallback(async (os: 'alpine' | 'ubuntu', forceReinstall = false) => {
     setSelectedOS(os);
     setPkgError(null);
     setFullInstallFailures([]);
@@ -285,7 +368,7 @@ export default function SandboxSetupPanel() {
     setSearchResults([]);
     setWorkspaceInfo({});
 
-    await startSetup('aarch64', os);
+    await startSetup('aarch64', os, forceReinstall);
 
     // Re-read both regardless of success: a failed reinstall may have left the
     // old rootfs (and packages) intact, or removed it entirely.
@@ -392,14 +475,14 @@ export default function SandboxSetupPanel() {
                   <div>Rootfs: {(setupStatus.rootfsSizeBytes / 1024 / 1024).toFixed(1)} MB</div>
                   <div>Shell: {setupStatus.hasShell ? '✓' : '✗'}</div>
                   <div>Busybox: {setupStatus.hasBusybox ? '✓' : '✗ (n/a on Ubuntu)'}</div>
-                  <div>Path: ~/terminal/rootfs</div>
+                  <div>Path: ~/terminal/rootfs-{setupStatus.os === 'ubuntu' ? 'ubuntu' : 'alpine'}</div>
                 </div>
                 <button
-                  onClick={() => handleRootfsAction(selectedOS)}
+                  onClick={() => handleRootfsAction(setupStatus.os === 'ubuntu' ? 'ubuntu' : 'alpine', true)}
                   disabled={rootfsBusy}
                   className="mt-1 text-xs text-emerald-400 hover:text-emerald-300 disabled:opacity-40 flex items-center gap-1"
                 >
-                  <RefreshCw size={12} className={isInstalling ? 'animate-spin' : ''} /> {isInstalling ? 'Installing...' : `Reinstall ${selectedOS === 'ubuntu' ? 'Ubuntu' : 'Alpine'}`}
+                  <RefreshCw size={12} className={isInstalling ? 'animate-spin' : ''} /> {isInstalling ? 'Installing...' : `Reinstall ${setupStatus.os === 'ubuntu' ? 'Ubuntu' : 'Alpine'}`}
                 </button>
 
                 {/* Switch distro -- was previously impossible once installed:
@@ -413,7 +496,7 @@ export default function SandboxSetupPanel() {
                         selectedOS === 'alpine' ? 'bg-purple-600 text-white' : 'bg-white/5 text-white/50 hover:text-white/70'
                       }`}
                     >
-                      🏔 Alpine
+                      🏔 Alpine{setupStatus.hasAlpine ? ' ✓' : ''}
                     </button>
                     <button
                       onClick={() => setSelectedOS('ubuntu')}
@@ -421,7 +504,7 @@ export default function SandboxSetupPanel() {
                         selectedOS === 'ubuntu' ? 'bg-orange-600 text-white' : 'bg-white/5 text-white/50 hover:text-white/70'
                       }`}
                     >
-                      🐧 Ubuntu
+                      🐧 Ubuntu{setupStatus.hasUbuntu ? ' ✓' : ''}
                     </button>
                   </div>
                   {selectedOS !== setupStatus.os && (
@@ -430,7 +513,9 @@ export default function SandboxSetupPanel() {
                       disabled={rootfsBusy}
                       className="w-full text-xs rounded-lg py-2 bg-white/10 hover:bg-white/15 disabled:opacity-40 transition-colors"
                     >
-                      Install {selectedOS === 'ubuntu' ? 'Ubuntu' : 'Alpine'} instead (replaces current rootfs)
+                      {setupStatus[selectedOS === 'ubuntu' ? 'hasUbuntu' : 'hasAlpine']
+                        ? `Switch to installed ${selectedOS === 'ubuntu' ? 'Ubuntu' : 'Alpine'}`
+                        : `Install ${selectedOS === 'ubuntu' ? 'Ubuntu' : 'Alpine'}`}
                     </button>
                   )}
                 </div>
@@ -710,9 +795,11 @@ export default function SandboxSetupPanel() {
               {WORKSPACE_FOLDERS.map(folder => {
                 const info = workspaceInfo[folder.path];
                 return (
-                  <div
+                  <button
                     key={folder.path}
-                    className="bg-white/5 rounded-xl p-3 flex items-center gap-2.5"
+                    onClick={() => { void browseDir(folder.path); }}
+                    disabled={!setupStatus?.installed || !info?.exists}
+                    className="bg-white/5 rounded-xl p-3 flex items-center gap-2.5 text-left hover:bg-white/10 disabled:opacity-60 disabled:hover:bg-white/5"
                   >
                     <FolderOpen size={18} className={info?.exists ? 'text-yellow-400/70 shrink-0' : 'text-white/20 shrink-0'} />
                     <div className="min-w-0">
@@ -727,10 +814,63 @@ export default function SandboxSetupPanel() {
                           : 'Not created yet'}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
+
+            {/* Directory browser — read-only view of /workspace */}
+            {dirPath && setupStatus?.installed && (
+              <div className="bg-white/5 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1 min-w-0 font-mono text-[11px] opacity-60">
+                    <button className="hover:opacity-100 shrink-0" onClick={() => { void browseDir(''); }}>~</button>
+                    {dirPath.split('/').filter(Boolean).map((part, i, arr) => (
+                      <span key={i} className="flex items-center gap-1 min-w-0">
+                        <ChevronRight size={10} className="shrink-0 opacity-40" />
+                        <button
+                          className="truncate hover:opacity-100"
+                          onClick={() => { void browseDir(arr.slice(0, i + 1).join('/')); }}
+                        >{part}</button>
+                      </span>
+                    ))}
+                  </div>
+                  <button onClick={() => { void browseDir(dirPath); }} title="Refresh" className="p-1 rounded opacity-40 hover:opacity-80 shrink-0">
+                    <RefreshCw size={12} className={dirLoading ? 'animate-spin' : ''} />
+                  </button>
+                </div>
+                {dirError ? (
+                  <div className="text-[11px] text-amber-300/70">{dirError}</div>
+                ) : dirLoading ? (
+                  <div className="text-[11px] opacity-40 flex items-center gap-1.5"><Loader2 size={12} className="animate-spin" /> Reading…</div>
+                ) : dirEntries.length === 0 ? (
+                  <div className="text-[11px] opacity-40">Empty folder</div>
+                ) : (
+                  <div className="max-h-52 overflow-y-auto space-y-px">
+                    {dirEntries.map(entry => {
+                      const childPath = dirPath ? `${dirPath}/${entry.name}` : entry.name;
+                      return entry.kind === 'dir' ? (
+                        <button
+                          key={childPath}
+                          onClick={() => { void browseDir(childPath); }}
+                          className="w-full flex items-center gap-2 px-2 py-1 rounded text-[11px] text-left hover:bg-white/5"
+                        >
+                          <FolderOpen size={12} className="text-yellow-400/70 shrink-0" />
+                          <span className="truncate">{entry.name}</span>
+                          <ChevronRight size={10} className="ml-auto opacity-30 shrink-0" />
+                        </button>
+                      ) : (
+                        <div key={childPath} className="flex items-center gap-2 px-2 py-1 text-[11px]">
+                          <Box size={12} className="opacity-40 shrink-0" />
+                          <span className="truncate opacity-70">{entry.name}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="text-[10px] opacity-30">Read-only. Open the Shell tab to change files.</div>
+              </div>
+            )}
 
             {/* Quick info */}
             <div className="bg-white/5 rounded-xl p-4 space-y-2">
@@ -756,9 +896,54 @@ export default function SandboxSetupPanel() {
           <>
             <div className="text-xs opacity-50">
               Model Context Protocol servers — extend GIA with external tool integrations.
+              Connect or disconnect here; full editing lives in Settings → MCP Servers.
             </div>
+            {mcpServers.length === 0 ? (
+              <div className="text-xs opacity-40 py-2">No MCP servers configured yet.</div>
+            ) : (
+              <div className="space-y-2">
+                {mcpServers.map(server => {
+                  const conn: MCPConnectionState | undefined = mcpConnections[server.id];
+                  const status = conn?.status ?? 'disconnected';
+                  const busy = mcpBusy === server.id || status === 'connecting';
+                  const dot = status === 'connected' ? 'bg-emerald-400'
+                    : status === 'error' ? 'bg-red-400'
+                    : status === 'connecting' ? 'bg-amber-400 animate-pulse'
+                    : 'bg-white/20';
+                  return (
+                    <div key={server.id} className="bg-white/5 rounded-xl p-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
+                          <span className="truncate">{server.name}</span>
+                        </div>
+                        <div className="text-[10px] opacity-40 truncate">
+                          {status}{status === 'connected' && conn ? ` · ${conn.toolCount} tools` : ''}
+                          {status === 'error' && conn?.error ? ` · ${conn.error}` : ''}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => { void toggleMCP(server.id); }}
+                        disabled={busy}
+                        className="ml-1 text-[10px] bg-purple-500/10 text-purple-400 px-2 py-1 rounded hover:bg-purple-500/20 disabled:opacity-40 whitespace-nowrap"
+                      >
+                        {busy ? '…' : status === 'connected' ? 'Disconnect' : 'Connect'}
+                      </button>
+                      <button
+                        onClick={() => removeMCPServer(server.id)}
+                        title="Remove server"
+                        className="p-1 rounded bg-red-500/10 text-red-400 hover:bg-red-500/20"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <h4 className="text-xs font-medium opacity-50 pt-2">Suggested servers</h4>
             <div className="space-y-2">
-              {MCP_CATALOG.map(mcp => (
+              {MCP_SUGGESTIONS.filter(s => !mcpServers.some(sv => sv.name === s.label)).map(mcp => (
                 <div key={mcp.name} className="bg-white/5 rounded-xl p-3 flex items-center justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold">{mcp.label}</div>
@@ -768,10 +953,16 @@ export default function SandboxSetupPanel() {
                     href={mcp.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="ml-2 text-[10px] bg-purple-500/10 text-purple-400 px-2 py-1 rounded hover:bg-purple-500/20 whitespace-nowrap"
+                    className="ml-2 text-[10px] bg-white/5 text-white/60 px-2 py-1 rounded hover:bg-white/10 whitespace-nowrap"
                   >
                     Source
                   </a>
+                  <button
+                    onClick={() => installSuggestedMCP(mcp)}
+                    className="ml-1 text-[10px] bg-purple-500/10 text-purple-400 px-2 py-1 rounded hover:bg-purple-500/20 whitespace-nowrap"
+                  >
+                    Add
+                  </button>
                 </div>
               ))}
             </div>

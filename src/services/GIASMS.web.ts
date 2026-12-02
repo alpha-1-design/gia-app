@@ -1,5 +1,6 @@
 import type { GIASMSPlugin } from './GIASMS';
 import type { PluginListenerHandle } from '@capacitor/core';
+import { logger } from '../utils/logger';
 
 export class GIASMSWeb implements GIASMSPlugin {
   async sendSMS(options: { phone: string; message: string }): Promise<{ success: boolean; method: string }> {
@@ -8,7 +9,7 @@ export class GIASMSWeb implements GIASMSPlugin {
   }
 
   async startReceiving(): Promise<void> {
-    console.warn('[GIASMS] SMS receiving requires native Android app');
+    logger.warn('[GIASMS] SMS receiving requires native Android app');
   }
 
   async stopReceiving(): Promise<void> {

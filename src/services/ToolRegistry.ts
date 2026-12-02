@@ -1,4 +1,5 @@
 import type { Tool } from './tools/types';
+import { logger } from '../utils/logger';
 
 export interface ResolvedToolSchema {
   description: string;
@@ -12,7 +13,7 @@ class ToolRegistry {
 
   public register(tool: Tool): void {
     if (this.tools.has(tool.id)) {
-      console.warn(`Tool with id "${tool.id}" is already registered. Overwriting.`);
+      logger.warn(`Tool with id "${tool.id}" is already registered. Overwriting.`);
     }
     this.tools.set(tool.id, tool);
   }

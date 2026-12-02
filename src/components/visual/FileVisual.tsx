@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { logger } from '../../utils/logger';
 import { Download, FileText, FileArchive, File, Loader2, Check } from 'lucide-react';
 import { VisualCard } from './common';
 import { useCopy } from './useCopy';
@@ -73,7 +74,7 @@ const PdfViewer: React.FC<{ url: string; name?: string; pendingSaveKey?: string 
       setSaving('saved');
       setTimeout(() => setSaving('idle'), 3000);
     } catch (e) {
-      console.error('Failed to save PDF:', e);
+      logger.error('Failed to save PDF:', e);
       setSaving('idle');
     }
   }, [url, name, pendingSaveKey, saving]);

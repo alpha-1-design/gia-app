@@ -103,14 +103,25 @@ export const useProtocolStore = create<ProtocolStore>()(
       },
 
       setProgress: (protocolId, progress, label) => {
-        set((s) => ({
-          protocols: s.protocols.map((p) =>
-            p.id === protocolId ? { ...p, progress: Math.max(0, Math.min(1, progress)), progressLabel: label } : p
-          ),
-          consoleProtocols: s.consoleProtocols.map((p) =>
-            p.id === protocolId ? { ...p, progress: Math.max(0, Math.min(1, progress)), progressLabel: label } : p
-          ),
-        }));
+        const clamped = Math.max(0, Math.min(1, progress));
+        set((s) => {
+          // Tools report progress far more often than it visibly changes. Skip
+          // the whole store write when nothing moved: `map` would produce a new
+          // array, which made every message row recompute its protocol list and
+          // re-render on every tick.
+          const unchanged = (p: ProtocolProposal) =>
+            p.id !== protocolId || (p.progress === clamped && p.progressLabel === label);
+          if (s.protocols.every(unchanged) && s.consoleProtocols.every(unchanged)) return s;
+
+          return {
+            protocols: s.protocols.map((p) =>
+              p.id === protocolId ? { ...p, progress: clamped, progressLabel: label } : p
+            ),
+            consoleProtocols: s.consoleProtocols.map((p) =>
+              p.id === protocolId ? { ...p, progress: clamped, progressLabel: label } : p
+            ),
+          };
+        });
       },
 
       setCompleted: (protocolId, result, sources) => {

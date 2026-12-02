@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 /**
  * OfflineQueue.ts
  *
@@ -10,10 +8,12 @@
  * Browser environments only — fails gracefully on non-browser runtimes.
  */
 
+import { logger } from '../utils/logger';
+
 export interface QueuedCall {
   id: string;
   tool: string;
-  args: any;
+  args: Record<string, unknown>;
   createdAt: number;
   maxRetries: number;
   retryCount: number;
@@ -50,7 +50,7 @@ function writeQueue(queue: QueuedCall[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
   } catch (e) {
-    console.error('[OfflineQueue] Failed to persist queue:', e);
+    logger.error('[OfflineQueue] Failed to persist queue:', e);
   }
 }
 
@@ -65,7 +65,7 @@ let _eventListenerAttached = false;
  */
 export function enqueue(
   tool: string,
-  args: any,
+  args: Record<string, unknown>,
   maxRetries: number = 3,
 ): string {
   const id = `q_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
@@ -110,7 +110,7 @@ export function dequeue(id: string): QueuedCall | null {
  *   Receives (tool, args) and must reject on failure.
  */
 export async function processQueue(
-  executor: (tool: string, args: any) => Promise<any>,
+  executor: (tool: string, args: Record<string, unknown>) => Promise<unknown>,
 ): Promise<void> {
   const queue = readQueue();
   if (queue.length === 0) return;
@@ -121,9 +121,9 @@ export async function processQueue(
     try {
       await executor(call.tool, call.args);
       // Success — drop the call
-    } catch (err: any) {
+    } catch (err: unknown) {
       const errorMessage =
-        err?.message ?? err?.toString?.() ?? 'Unknown error';
+        err instanceof Error ? err.message : String(err ?? 'Unknown error');
       call.retryCount += 1;
       call.lastError = errorMessage;
 
@@ -188,17 +188,17 @@ export function isOnline(): boolean {
  * @param executor - Same signature as processQueue's executor.
  */
 export function attachAutoFlush(
-  executor: (tool: string, args: any) => Promise<any>,
+  executor: (tool: string, args: Record<string, unknown>) => Promise<unknown>,
 ): void {
   if (_eventListenerAttached) return;
   if (typeof window === 'undefined') return;
 
   window.addEventListener('online', async () => {
-    console.info('[OfflineQueue] Back online — flushing queue');
+    logger.info('[OfflineQueue] Back online — flushing queue');
     try {
       await processQueue(executor);
     } catch (err) {
-      console.error('[OfflineQueue] Auto-flush failed:', err);
+      logger.error('[OfflineQueue] Auto-flush failed:', err);
     }
   });
 

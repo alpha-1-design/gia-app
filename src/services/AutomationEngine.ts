@@ -176,6 +176,7 @@ export class AutomationEngine {
   private lastCronCheck = 0;
   private async tick(): Promise<void> {
     try {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const store = useAutomationStore.getState();
       const rules = store.getEnabledRules();
       if (rules.length === 0) return;

@@ -106,6 +106,32 @@ public class GIATerminalService extends Service {
                         synchronized (outputBuffer) {
                             outputBuffer.append(new String(buf, 0, n));
                         }
+
+                        static synchronized void replaceRootfs(File stagingDir, File rootfsDir, File terminalDir, String osId) throws IOException {
+                            File backup = new File(rootfsDir.getParentFile(), rootfsDir.getName() + ".previous");
+                            restoreRootfsBackup(terminalDir, rootfsDir.getName());
+                            if (backup.exists()) deleteRecursive(backup);
+                            boolean hadExisting = rootfsDir.exists();
+                            if (hadExisting && !rootfsDir.renameTo(backup)) {
+                                throw new IOException("Could not preserve the existing rootfs before replacing it");
+                            }
+                            if (!stagingDir.renameTo(rootfsDir)) {
+                                if (hadExisting && !backup.renameTo(rootfsDir)) {
+                                    throw new IOException("Rootfs update failed and the previous rootfs could not be restored");
+                                }
+                                throw new IOException("Could not activate the verified rootfs");
+                            }
+                            try {
+                                writeInstalledOsMarker(terminalDir, osId);
+                            } catch (IOException e) {
+                                deleteRecursive(rootfsDir);
+                                if (hadExisting && !backup.renameTo(rootfsDir)) {
+                                    throw new IOException("Distro activation failed and the previous rootfs could not be restored", e);
+                                }
+                                throw e;
+                            }
+                            if (backup.exists()) deleteRecursive(backup);
+                        }
                     }
                 } catch (IOException ignored) {
                 } finally {
@@ -288,80 +314,76 @@ public class GIATerminalService extends Service {
 
         // Extract and unpack rootfs archive — prefer Ubuntu (preinstalled stack),
         // fall back to Alpine minirootfs when Ubuntu isn't bundled.
-        File rootfsDir = new File(terminalDir, ROOTFS_DIR);
-        File marker = new File(rootfsDir, ".gia-rootfs-ok");
-
-        // The marker alone is not proof of a usable rootfs: older builds wrote it
-        // after extracting bin/etc dirs even when every busybox symlink
-        // (/bin/sh, /usr/bin/env) silently failed to materialize. Re-extract
-        // whenever the critical first-executable is missing.
-        boolean markerValid = marker.exists() && rootfsHasCriticalBinaries(rootfsDir);
-        if (!markerValid) {
-            if (rootfsDir.exists()) {
-                // Previous extraction was partial/failed — retry clean
-                deleteRecursive(rootfsDir);
+        File resolvedRootfs = resolveRootfsDir(terminalDir);
+        String installedOs = detectRootfsOs(resolvedRootfs);
+        if ("unknown".equals(installedOs)) installedOs = readInstalledOsMarker(terminalDir);
+        if (rootfsHasCriticalBinaries(resolvedRootfs)) {
+            if (!"unknown".equals(installedOs)) {
+                writeInstalledOsMarker(terminalDir, "ubuntu".equals(installedOs) ? "Ubuntu" : "Alpine");
             }
-            rootfsDir.mkdirs();
+            return;
+        }
 
-            String archiveName = null;
-            String distroLabel = null;
-            if (assetExists(am, "terminal/" + UBUNTU_ARCHIVE)) {
-                archiveName = UBUNTU_ARCHIVE;
-                distroLabel = "Ubuntu";
-            } else if (assetExists(am, "terminal/" + ALPINE_ARCHIVE)) {
-                archiveName = ALPINE_ARCHIVE;
-                distroLabel = "Alpine";
+        String archiveName = null;
+        String distroLabel = null;
+        if ("ubuntu".equals(installedOs) && assetExists(am, "terminal/" + UBUNTU_ARCHIVE)) {
+            archiveName = UBUNTU_ARCHIVE;
+            distroLabel = "Ubuntu";
+        } else if ("alpine".equals(installedOs) && assetExists(am, "terminal/" + ALPINE_ARCHIVE)) {
+            archiveName = ALPINE_ARCHIVE;
+            distroLabel = "Alpine";
+        } else if ("unknown".equals(installedOs) && assetExists(am, "terminal/" + UBUNTU_ARCHIVE)) {
+            archiveName = UBUNTU_ARCHIVE;
+            distroLabel = "Ubuntu";
+        } else if ("unknown".equals(installedOs) && assetExists(am, "terminal/" + ALPINE_ARCHIVE)) {
+            archiveName = ALPINE_ARCHIVE;
+            distroLabel = "Alpine";
+        }
+        if (archiveName == null) {
+            throw new IOException("No rootfs archive found in assets (expected terminal/ubuntu-rootfs.tar.gz or terminal/alpine-minirootfs.tar.gz)");
+        }
+
+        String targetOs = "Ubuntu".equals(distroLabel) ? "ubuntu" : "alpine";
+        File rootfsDir = rootfsDirForOs(terminalDir, targetOs);
+        File stagingDir = new File(terminalDir, "rootfs-" + targetOs + ".repairing");
+        if (stagingDir.exists()) deleteRecursive(stagingDir);
+        stagingDir.mkdirs();
+        File archive = new File(terminalDir, archiveName);
+        try {
+            try (InputStream in = am.open("terminal/" + archiveName);
+                 FileOutputStream out = new FileOutputStream(archive)) {
+                copyStream(in, out);
+            }
+            Log.i(TAG, "Extracted " + distroLabel + " archive to " + archive.getAbsolutePath());
+
+            List<String[]> failedSymlinks = new ArrayList<>();
+            untar(archive, stagingDir, failedSymlinks);
+            materializeSymlinks(stagingDir, failedSymlinks);
+
+            File busybox = new File(stagingDir, "bin/busybox");
+            if (busybox.exists()) busybox.setExecutable(true, false);
+            File homeDir = new File(stagingDir, "root");
+            if (!homeDir.exists()) homeDir.mkdirs();
+            File resolv = new File(stagingDir, "etc/resolv.conf");
+            if (!resolv.exists()) {
+                resolv.getParentFile().mkdirs();
+                try (FileOutputStream out = new FileOutputStream(resolv)) {
+                    out.write("nameserver 8.8.8.8\nnameserver 1.1.1.1\n".getBytes());
+                }
             }
 
-            if (archiveName != null) {
-                File archive = new File(terminalDir, archiveName);
-                try (InputStream in = am.open("terminal/" + archiveName);
-                     FileOutputStream out = new FileOutputStream(archive)) {
-                    copyStream(in, out);
-                }
-                Log.i(TAG, "Extracted " + distroLabel + " archive to " + archive.getAbsolutePath());
-
-                // Extract tar.gz into rootfs
-                List<String[]> failedSymlinks = new ArrayList<>();
-                untar(archive, rootfsDir, failedSymlinks);
-                archive.delete();
-
-                // Alpine minirootfs ships nearly every binary as a busybox
-                // symlink. Android routinely blocks symlink creation in app
-                // data, so materialize any link we could not create as a real
-                // copy of busybox — otherwise /bin/sh and /usr/bin/env are
-                // missing and proot dies with "'/usr/bin/env' not found".
-                materializeSymlinks(rootfsDir, failedSymlinks);
-
-                // Hardening: executable bits the tar may not have survived
-                // with, a HOME dir, and DNS so apk/ping work out of the box.
-                File busybox = new File(rootfsDir, "bin/busybox");
-                if (busybox.exists()) {
-                    busybox.setExecutable(true, false);
-                }
-                File homeDir = new File(rootfsDir, "root");
-                if (!homeDir.exists()) {
-                    homeDir.mkdirs();
-                }
-                File resolv = new File(rootfsDir, "etc/resolv.conf");
-                if (!resolv.exists()) {
-                    resolv.getParentFile().mkdirs();
-                    try (FileOutputStream out = new FileOutputStream(resolv)) {
-                        out.write("nameserver 8.8.8.8\nnameserver 1.1.1.1\n".getBytes());
-                    }
-                }
-
-                // Sentinel so a partial/failed extraction is retried next launch
-                if (rootfsHasCriticalBinaries(rootfsDir)) {
-                    marker.createNewFile();
-                    writeInstalledOsMarker(terminalDir, distroLabel);
-                    Log.i(TAG, "Unpacked " + distroLabel + " rootfs to " + rootfsDir.getAbsolutePath());
-                } else {
-                    throw new IOException(distroLabel + " rootfs extraction incomplete — /bin/sh or /usr/bin/env missing");
-                }
+            if (rootfsHasCriticalBinaries(stagingDir)) {
+                new File(stagingDir, ".gia-rootfs-ok").createNewFile();
+                replaceRootfs(stagingDir, rootfsDir, terminalDir, targetOs);
+                Log.i(TAG, "Unpacked " + distroLabel + " rootfs to " + rootfsDir.getAbsolutePath());
             } else {
-                throw new IOException("No rootfs archive found in assets (expected terminal/ubuntu-rootfs.tar.gz or terminal/alpine-minirootfs.tar.gz)");
+                throw new IOException(distroLabel + " rootfs extraction incomplete — /bin/sh or /usr/bin/env missing");
             }
+        } catch (IOException e) {
+            if (stagingDir.exists()) deleteRecursive(stagingDir);
+            throw e;
+        } finally {
+            archive.delete();
         }
     }
 
@@ -422,15 +444,86 @@ public class GIATerminalService extends Service {
         return "ubuntu".equals(detectRootfsOs(rootfsDir));
     }
 
-    /** Persist the distro label for older callers/UI; detection no longer relies on it. */
-    private static void writeInstalledOsMarker(File terminalDir, String distroLabel) {
-        try {
-            File marker = new File(terminalDir, "installed-os.txt");
-            try (FileOutputStream out = new FileOutputStream(marker)) {
-                out.write(("Ubuntu".equalsIgnoreCase(distroLabel) ? "ubuntu" : "alpine").getBytes());
+    static File rootfsDirForOs(File terminalDir, String os) {
+        String normalized = "ubuntu".equalsIgnoreCase(os) ? "ubuntu" : "alpine";
+        return new File(terminalDir, ROOTFS_DIR + "-" + normalized);
+    }
+
+    /**
+     * Resolve the active distro and migrate the pre-multi-distro rootfs without
+     * copying or deleting its contents. The marker selects the active install;
+     * an unmarked legacy install is identified from its files.
+     */
+    static synchronized File resolveRootfsDir(File terminalDir) throws IOException {
+        restoreRootfsBackup(terminalDir, "rootfs-alpine");
+        restoreRootfsBackup(terminalDir, "rootfs-ubuntu");
+        File legacyRootfs = new File(terminalDir, ROOTFS_DIR);
+        String installedOs = readInstalledOsMarker(terminalDir);
+        String legacyOs = detectRootfsOs(legacyRootfs);
+        if ("unknown".equals(legacyOs) && !"unknown".equals(installedOs)) {
+            legacyOs = installedOs;
+        }
+
+        if (legacyRootfs.exists() && !"unknown".equals(legacyOs)) {
+            File migratedRootfs = rootfsDirForOs(terminalDir, legacyOs);
+            if (!migratedRootfs.exists()) {
+                if (!legacyRootfs.renameTo(migratedRootfs)) {
+                    throw new IOException("Could not preserve the existing " + legacyOs + " rootfs during migration");
+                }
+                installedOs = legacyOs;
+                writeInstalledOsMarker(terminalDir, legacyOs);
             }
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to write installed-os marker: " + e.getMessage());
+        }
+
+        if (!"unknown".equals(installedOs)) {
+            File activeRootfs = rootfsDirForOs(terminalDir, installedOs);
+            if (activeRootfs.isDirectory()) return activeRootfs;
+        }
+
+        File ubuntuRootfs = rootfsDirForOs(terminalDir, "ubuntu");
+        if (rootfsHasCriticalBinaries(ubuntuRootfs)) return ubuntuRootfs;
+        File alpineRootfs = rootfsDirForOs(terminalDir, "alpine");
+        if (rootfsHasCriticalBinaries(alpineRootfs)) return alpineRootfs;
+        return legacyRootfs;
+    }
+
+    private static void restoreRootfsBackup(File terminalDir, String rootfsName) throws IOException {
+        File rootfs = new File(terminalDir, rootfsName);
+        File backup = new File(terminalDir, rootfsName + ".previous");
+        if (!rootfs.exists() && backup.exists() && !backup.renameTo(rootfs)) {
+            throw new IOException("Could not restore the previous " + rootfsName + " after an interrupted update");
+        }
+    }
+
+    static File resolveRootfsDir(Context context) throws IOException {
+        File terminalDir = new File(context.getFilesDir(), TERMINAL_DIR);
+        return resolveRootfsDir(terminalDir);
+    }
+
+    static boolean hasInstalledDistro(File terminalDir, String os) {
+        return rootfsHasCriticalBinaries(rootfsDirForOs(terminalDir, os))
+            || ("unknown".equals(detectRootfsOs(rootfsDirForOs(terminalDir, os)))
+                && os.equals(readInstalledOsMarker(terminalDir))
+                && rootfsHasCriticalBinaries(new File(terminalDir, ROOTFS_DIR)));
+    }
+
+    static String readInstalledOsMarker(File terminalDir) {
+        File marker = new File(terminalDir, "installed-os.txt");
+        if (!marker.exists()) return "unknown";
+        try {
+            String value = new String(java.nio.file.Files.readAllBytes(marker.toPath())).trim().toLowerCase(java.util.Locale.ROOT);
+            return "ubuntu".equals(value) || "alpine".equals(value) ? value : "unknown";
+        } catch (IOException e) {
+            Log.w(TAG, "Could not read installed distro marker", e);
+            return "unknown";
+        }
+    }
+
+    /** Persist the distro selected for subsequent terminal commands. */
+    static void writeInstalledOsMarker(File terminalDir, String distroLabel) throws IOException {
+        File marker = new File(terminalDir, "installed-os.txt");
+        try (FileOutputStream out = new FileOutputStream(marker)) {
+            out.write(("Ubuntu".equalsIgnoreCase(distroLabel) ? "ubuntu" : "alpine").getBytes());
         }
     }
 
@@ -585,7 +678,12 @@ public class GIATerminalService extends Service {
      * Returns the rootfs directory.
      */
     public File getRootfsDir() {
-        return new File(getTerminalDir(), ROOTFS_DIR);
+        try {
+            return resolveRootfsDir(getTerminalDir());
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to resolve active rootfs", e);
+            return new File(getTerminalDir(), ROOTFS_DIR);
+        }
     }
 
     /**
@@ -605,35 +703,48 @@ public class GIATerminalService extends Service {
      * @return true if re-extraction succeeded and rootfs has critical binaries
      */
     public static synchronized boolean forceReextractRootfs(Context context) {
+        File stagingDir = null;
         try {
             File terminalDir = new File(context.getFilesDir(), TERMINAL_DIR);
-            File rootfsDir = new File(terminalDir, ROOTFS_DIR);
-            File marker = new File(rootfsDir, ".gia-rootfs-ok");
-
-            // Delete marker and rootfs
-            if (marker.exists()) marker.delete();
-            if (rootfsDir.exists()) {
-                deleteRecursive(rootfsDir);
-            }
-            rootfsDir.mkdirs();
-            Log.i(TAG, "Rootfs cleared — re-extracting from assets");
+            File rootfsDir = resolveRootfsDir(terminalDir);
+            String installedOs = detectRootfsOs(rootfsDir);
+            if ("unknown".equals(installedOs)) installedOs = readInstalledOsMarker(terminalDir);
 
             // Extract assets (same logic as extractAssets but for rootfs only)
             AssetManager am = context.getAssets();
             String archiveName = null;
             String distroLabel = null;
-            if (assetExists(am, "terminal/" + UBUNTU_ARCHIVE)) {
+            if ("ubuntu".equals(installedOs)) {
+                if (assetExists(am, "terminal/" + UBUNTU_ARCHIVE)) {
+                    archiveName = UBUNTU_ARCHIVE;
+                    distroLabel = "Ubuntu";
+                }
+            } else if ("alpine".equals(installedOs)) {
+                if (assetExists(am, "terminal/" + ALPINE_ARCHIVE)) {
+                    archiveName = ALPINE_ARCHIVE;
+                    distroLabel = "Alpine";
+                }
+            } else if (assetExists(am, "terminal/" + UBUNTU_ARCHIVE)) {
                 archiveName = UBUNTU_ARCHIVE;
                 distroLabel = "Ubuntu";
+                rootfsDir = rootfsDirForOs(terminalDir, "ubuntu");
             } else if (assetExists(am, "terminal/" + ALPINE_ARCHIVE)) {
                 archiveName = ALPINE_ARCHIVE;
                 distroLabel = "Alpine";
+                rootfsDir = rootfsDirForOs(terminalDir, "alpine");
             }
 
             if (archiveName == null) {
                 Log.e(TAG, "No rootfs archive found in assets");
                 return false;
             }
+
+            String osId = "Ubuntu".equals(distroLabel) ? "ubuntu" : "alpine";
+            rootfsDir = rootfsDirForOs(terminalDir, osId);
+            stagingDir = new File(terminalDir, "rootfs-" + osId + ".repairing");
+            if (stagingDir.exists()) deleteRecursive(stagingDir);
+            stagingDir.mkdirs();
+            Log.i(TAG, "Re-extracting " + distroLabel + " into a staging directory");
 
             File archive = new File(terminalDir, archiveName);
             try (InputStream in = am.open("terminal/" + archiveName);
@@ -642,17 +753,17 @@ public class GIATerminalService extends Service {
             }
 
             List<String[]> failedSymlinks = new ArrayList<>();
-            untar(archive, rootfsDir, failedSymlinks);
+            untar(archive, stagingDir, failedSymlinks);
             archive.delete();
 
-            materializeSymlinks(rootfsDir, failedSymlinks);
+            materializeSymlinks(stagingDir, failedSymlinks);
 
             // Harden
-            File busybox = new File(rootfsDir, "bin/busybox");
+            File busybox = new File(stagingDir, "bin/busybox");
             if (busybox.exists()) busybox.setExecutable(true, false);
-            File homeDir = new File(rootfsDir, "root");
+            File homeDir = new File(stagingDir, "root");
             if (!homeDir.exists()) homeDir.mkdirs();
-            File resolv = new File(rootfsDir, "etc/resolv.conf");
+            File resolv = new File(stagingDir, "etc/resolv.conf");
             if (!resolv.exists()) {
                 resolv.getParentFile().mkdirs();
                 try (FileOutputStream out = new FileOutputStream(resolv)) {
@@ -660,16 +771,19 @@ public class GIATerminalService extends Service {
                 }
             }
 
-            boolean ok = rootfsHasCriticalBinaries(rootfsDir);
+            boolean ok = rootfsHasCriticalBinaries(stagingDir);
             if (ok) {
-                marker.createNewFile();
-                writeInstalledOsMarker(terminalDir, distroLabel);
+                new File(stagingDir, ".gia-rootfs-ok").createNewFile();
+                replaceRootfs(stagingDir, rootfsDir, terminalDir, osId);
                 Log.i(TAG, "Re-extraction succeeded — " + distroLabel + " rootfs ready");
             } else {
                 Log.e(TAG, "Re-extraction incomplete — critical binaries missing");
+                deleteRecursive(stagingDir);
+                return false;
             }
-            return ok;
+            return true;
         } catch (Exception e) {
+            if (stagingDir != null && stagingDir.exists()) deleteRecursive(stagingDir);
             Log.e(TAG, "forceReextractRootfs failed", e);
             return false;
         }
@@ -757,7 +871,7 @@ public class GIATerminalService extends Service {
             service = (GIATerminalService) context;
         }
 
-        File rootfsDir = new File(new File(context.getFilesDir(), TERMINAL_DIR), ROOTFS_DIR);
+        File rootfsDir = resolveRootfsDir(context);
         if (!rootfsHasCriticalBinaries(rootfsDir)) {
             throw new IOException("Terminal is not installed or its root filesystem is incomplete. Install it in Settings > Terminal before running commands.");
         }
@@ -780,7 +894,7 @@ public class GIATerminalService extends Service {
 
 
         String prootPath = resolveProotPath(context);
-        String rootfsPath = new File(new File(context.getFilesDir(), TERMINAL_DIR), ROOTFS_DIR).getAbsolutePath();
+        String rootfsPath = rootfsDir.getAbsolutePath();
 
         // proot needs a writable scratch directory to build its "glue" rootfs.
         // Android apps have no /tmp, and without this proot fails immediately
@@ -830,7 +944,7 @@ public class GIATerminalService extends Service {
                     Log.w(TAG, "Native lib path blocked by W^X, falling back to asset extraction");
                     File terminalDir = new File(context.getFilesDir(), TERMINAL_DIR);
                     File terminalProot = new File(terminalDir, PROOT_BINARY);
-                    String fallbackRootfs = new File(terminalDir, ROOTFS_DIR).getAbsolutePath();
+                    String fallbackRootfs = rootfsPath;
                     if (!terminalProot.exists()) {
                         throw new IOException(
                             "Cannot execute proot from native lib dir (W^X) and asset extraction " +

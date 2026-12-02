@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { logger } from './logger';
 import {
   Bot, Brain, Code2, Wand2, Sparkles, Star, Rocket, Zap,
   Globe, BookOpen, GraduationCap, Palette, PenLine, BarChart2,
@@ -77,7 +78,7 @@ export function getAgentColor(name: string): string {
 export function resolveAgentIcon(iconName: string): LucideIcon {
   const found = ICON_MAP.get(iconName);
   if (!found && import.meta.env.DEV && iconName !== 'Bot') {
-    console.warn(`[agentIcons] unknown icon "${iconName}" — falling back to Bot`);
+    logger.warn(`[agentIcons] unknown icon "${iconName}" — falling back to Bot`);
   }
   return found?.icon || Bot;
 }

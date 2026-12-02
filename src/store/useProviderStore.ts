@@ -277,22 +277,39 @@ export const useProviderStore = create<GiaProviderState>()(
           // Ollama local listing
           if (listingType === 'ollama') {
             try {
-              const res = await fetch('http://localhost:11434/api/tags', { signal: AbortSignal.timeout(5000) });
+              const headers: Record<string, string> = {};
+              if (config?.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
+              const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/models`, {
+                headers,
+                signal: AbortSignal.timeout(5000),
+              });
               if (res.ok) {
-                const json: { models?: { name: string; details?: { parameter_size?: string } }[] } = await res.json();
-                const data = (json.models || []).map((m) => ({
-                  id: m.name,
-                  label: m.name,
-                  free: true,
-                  context: m.details?.parameter_size || '?',
-                  tools: true,
-                  vision: m.name?.toLowerCase().includes('vision') || false,
-                }));
+                const json: {
+                  data?: { id?: string; details?: { parameter_size?: string } }[];
+                  models?: { name?: string; details?: { parameter_size?: string } }[];
+                } = await res.json();
+                const entries: { id?: string; name?: string; details?: { parameter_size?: string } }[] =
+                  json.data || json.models || [];
+                const data = entries.flatMap((m) => {
+                  const id = m.id || m.name;
+                  return id ? [{
+                    id,
+                    label: id,
+                    free: true,
+                    context: m.details?.parameter_size || '?',
+                    tools: true,
+                    vision: id.toLowerCase().includes('vision'),
+                  }] : [];
+                });
                 if (data.length > 0) {
                   return markLive(data);
                 }
+              } else {
+                throw new Error(`HTTP ${res.status}`);
               }
-            } catch { /* fallback */ }
+            } catch (e) {
+              logger.warn('[fetchModels] Ollama model listing failed:', e);
+            }
             return markCatalog(providerRegistry.getModels(p));
           }
 

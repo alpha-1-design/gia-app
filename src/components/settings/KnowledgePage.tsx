@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { logger } from '../../utils/logger';
 import { Plus, X, FileText, Loader2, Trash2, Brain, Upload } from 'lucide-react';
 import { useGiaStore } from '../../store/useGiaStore';
 import RAGService from '../../services/RAGService';
@@ -40,7 +41,7 @@ export const KnowledgePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         charCount: d.charCount,
       })));
     } catch (e) {
-      console.error('[KnowledgePage] Failed to load docs:', e);
+      logger.error('[KnowledgePage] Failed to load docs:', e);
     }
   };
 
@@ -49,7 +50,7 @@ export const KnowledgePage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const s = await RAGService.getStats();
       setStats({ docCount: s.docCount, chunkCount: s.chunkCount });
     } catch (e) {
-      console.error('[KnowledgePage] Failed to load stats:', e);
+      logger.error('[KnowledgePage] Failed to load stats:', e);
     }
   };
 

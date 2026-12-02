@@ -12,6 +12,7 @@ export function useProactiveMessage() {
   // Rotate tips every 60 seconds
   useEffect(() => {
     const iv = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setTip(ProactiveEngine.getTip());
     }, 60_000);
     return () => clearInterval(iv);

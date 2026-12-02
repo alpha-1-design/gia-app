@@ -330,6 +330,10 @@ async function executeSingleTool(
   useProtocolStore.getState().setExecuting(protocolId);
   onThought?.(`⚡ Executing: ${tool.name}...`);
   useGiaStore.getState().setCurrentTool(toolCall.id);
+  // Chat's in-message trace reads this directly and re-renders immediately;
+  // the thought callback above only reaches it after the next message update
+  // (ISSUES.md #10).
+  if (messageId) useGiaStore.getState().setLiveTool(messageId, tool.name);
 
   // Emit live search activity event before execution starts.
   // Do NOT auto-open the slide-up panel — the user controls that via
@@ -369,6 +373,7 @@ async function executeSingleTool(
     signal,
     onProgress: (progress: number, label: string) => {
       useProtocolStore.getState().setProgress(protocolId, progress, label);
+      if (messageId && label) useGiaStore.getState().setLiveTool(messageId, `${tool.name} · ${label}`);
     },
     onThought: (thought: string) => {
       onThought?.(`  · ${thought}`);
@@ -406,6 +411,7 @@ async function executeSingleTool(
     });
   }
   useGiaStore.getState().setCurrentTool(null);
+  if (messageId) useGiaStore.getState().setLiveTool(messageId, null);
   AnalyticsService.trackTool(toolCall.id, result!.success);
   AnalyticsTracker.trackToolExecuted(toolCall.id, result!.success, Math.round(performance.now() - execStartTime), result!.error);
 

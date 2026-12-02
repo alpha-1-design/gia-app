@@ -403,6 +403,9 @@ interface GiaState {
   thinkingPhase: ThinkingPhase;
   liveThoughts: Record<string, string>;
   liveSegments: Record<string, MessageSegment[]>;
+  /** Currently-running tool per message id — written synchronously by the tool
+   *  runner so chat's own indicator updates as fast as the activity panel. */
+  liveTools: Record<string, string | null>;
   showThoughts: string[];
   clarification: Clarification | null;
   wakeWord: string;
@@ -500,6 +503,7 @@ interface GiaState {
   setBuildStyleId: (id: string) => void;
   setLiveThoughts: (thoughts: Record<string, string> | ((prev: Record<string, string>) => Record<string, string>)) => void;
   setLiveSegments: (segments: Record<string, MessageSegment[]> | ((prev: Record<string, MessageSegment[]>) => Record<string, MessageSegment[]>)) => void;
+  setLiveTool: (messageId: string, tool: string | null) => void;
   setShowThoughts: (thoughts: string[]) => void;
   setWakeWord: (word: string) => void;
   setKeepListening: (on: boolean) => void;
@@ -676,6 +680,7 @@ export const useGiaStore = create<GiaState>()(
       thinkingPhase: 'idle',
       liveThoughts: {},
       liveSegments: {},
+      liveTools: {},
       showThoughts: [],
       clarification: null,
       wakeWord: (() => { try { return localStorage.getItem('gia-wake-word') || 'hey gia'; } catch { return 'hey gia'; } })(),
@@ -916,6 +921,10 @@ export const useGiaStore = create<GiaState>()(
       setLiveThoughts: (thoughts) => set((state) => ({
         liveThoughts: typeof thoughts === 'function' ? thoughts(state.liveThoughts) : thoughts
       })),
+      setLiveTool: (messageId, tool) => set((state) => {
+        if ((state.liveTools[messageId] ?? null) === tool) return state;
+        return { liveTools: { ...state.liveTools, [messageId]: tool } };
+      }),
       setLiveSegments: (segments) => set((state) => ({
         liveSegments: typeof segments === 'function' ? segments(state.liveSegments) : segments
       })),

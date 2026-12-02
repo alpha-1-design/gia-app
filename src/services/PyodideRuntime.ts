@@ -1,7 +1,15 @@
 import { logger } from '../utils/logger';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let pyodideInstance: any = null;
+interface PyodideAPI {
+  runPython: (code: string) => unknown;
+  globals: { get: (name: string) => unknown };
+}
+
+interface PyodideWindow extends Window {
+  loadPyodide?: (opts: { indexURL: string }) => Promise<PyodideAPI>;
+}
+
+let pyodideInstance: PyodideAPI | null = null;
 let loadPromise: Promise<void> | null = null;
 
 export async function loadPyodide(): Promise<void> {
@@ -19,8 +27,9 @@ export async function loadPyodide(): Promise<void> {
         document.head.appendChild(script);
       });
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const pyodide = await (window as any).loadPyodide({
+      const load = (window as PyodideWindow).loadPyodide;
+      if (!load) throw new Error('loadPyodide was not defined by the Pyodide script');
+      const pyodide = await load({
         indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/',
       });
       pyodideInstance = pyodide;
@@ -40,9 +49,9 @@ export function isReady(): boolean {
 }
 
 export async function runPython(code: string, timeoutMs = 30000): Promise<string> {
-  if (!pyodideInstance) {
-    await loadPyodide();
-  }
+  if (!pyodideInstance) await loadPyodide();
+  const pyodide = pyodideInstance;
+  if (!pyodide) throw new Error('Pyodide failed to initialise');
 
   // Capture stdout/stderr via StringIO — runPython() returns the *value* of
   // the last expression (undefined for print()), so without this every
@@ -68,15 +77,14 @@ export async function runPython(code: string, timeoutMs = 30000): Promise<string
     const timer = setTimeout(() => reject(new Error('Python execution timed out')), timeoutMs);
 
     try {
-      pyodideInstance.runPython(wrappedCode);
+      pyodide.runPython(wrappedCode);
       clearTimeout(timer);
-      const out = String(pyodideInstance.globals.get('__gia_result') ?? '');
-      const err = String(pyodideInstance.globals.get('__gia_error') ?? '');
+      const out = String(pyodide.globals.get('__gia_result') ?? '');
+      const err = String(pyodide.globals.get('__gia_error') ?? '');
       resolve(err ? `Error: ${err}` : (out || '(no output)'));
     } catch (e) {
       clearTimeout(timer);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      resolve(`Error: ${(e as any).message || String(e)}`);
+      resolve(`Error: ${e instanceof Error ? e.message : String(e)}`);
     }
   });
 }

@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 /**
  * ToolRunner.ts
  *
@@ -16,7 +14,7 @@ import { enqueue, isOnline, processQueue } from './OfflineQueue';
 
 export interface ToolResult {
   /** The actual payload returned by the tool, if successful. */
-  data?: any;
+  data?: unknown;
   /** True when the call was queued for offline replay rather than executed. */
   queued?: boolean;
   /** Human-readable message for the caller. */
@@ -50,14 +48,14 @@ export interface ToolRunnerOptions {
  * tool dispatch pipeline.
  */
 let defaultExecutor:
-  | ((tool: string, args: any) => Promise<any>)
+  | ((tool: string, args: Record<string, unknown>) => Promise<unknown>)
   | null = null;
 
 /**
  * Override the default executor used by runTool.
  */
 export function setDefaultExecutor(
-  fn: (tool: string, args: any) => Promise<any>,
+  fn: (tool: string, args: Record<string, unknown>) => Promise<unknown>,
 ): void {
   defaultExecutor = fn;
 }
@@ -80,7 +78,7 @@ export function setDefaultExecutor(
  */
 export async function runTool(
   tool: string,
-  args: any,
+  args: Record<string, unknown>,
   options?: ToolRunnerOptions,
 ): Promise<ToolResult> {
   const allowQueue = options?.offlineQueue !== false;
@@ -105,9 +103,13 @@ export async function runTool(
   try {
     const result = await defaultExecutor(tool, args);
     return { data: result };
-  } catch (err: any) {
+  } catch (err: unknown) {
     const message =
-      err?.message ?? err?.toString?.() ?? 'Unknown tool error';
+      err instanceof Error ? err.message : String(err ?? 'Unknown tool error');
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err && typeof err.code === 'string'
+        ? err.code
+        : 'TOOL_ERROR';
 
     // One last attempt: if offline and queueing is allowed, enqueue anyway.
     if (!isOnline() && allowQueue) {
@@ -120,7 +122,7 @@ export async function runTool(
 
     return {
       error: message,
-      code: err?.code ?? 'TOOL_ERROR',
+      code,
     };
   }
 }

@@ -11,10 +11,11 @@ vi.mock('../idb-storage', () => {
 });
 
 // Mock providerRegistry with a minimal set of providers
-const mockProviders: Record<string, { id: string; name: string; needsApiKey: boolean; baseUrl: string; defaultEnabled?: boolean; models: { id: string; label: string; free: boolean }[] }> = {
+const mockProviders: Record<string, { id: string; name: string; needsApiKey: boolean; baseUrl: string; defaultEnabled?: boolean; listingType?: string; models: { id: string; label: string; free: boolean }[] }> = {
   openai: { id: 'openai', name: 'OpenAI', needsApiKey: true, baseUrl: 'https://api.openai.com/v1', models: [{ id: 'gpt-4o', label: 'GPT-4o', free: false }, { id: 'gpt-4o-mini', label: 'GPT-4o Mini', free: false }] },
   anthropic: { id: 'anthropic', name: 'Anthropic', needsApiKey: true, baseUrl: 'https://api.anthropic.com/v1', models: [{ id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4', free: false }] },
   'local-llm': { id: 'local-llm', name: 'Local LLM', needsApiKey: false, baseUrl: 'http://localhost:1234/v1', models: [{ id: 'local-model', label: 'Local Model', free: true }] },
+  ollama: { id: 'ollama', name: 'Ollama', needsApiKey: false, baseUrl: 'http://localhost:11434/v1', listingType: 'ollama', models: [{ id: 'llama3.2', label: 'Llama 3.2', free: true }] },
   opencode: { id: 'opencode', name: 'OpenCode Zen', needsApiKey: true, baseUrl: 'https://opencode.ai/zen/v1', models: [{ id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash', free: false }] },
   pollinations: { id: 'pollinations', name: 'Free (Pollinations)', needsApiKey: false, baseUrl: 'https://text.pollinations.ai/openai', defaultEnabled: true, models: [{ id: 'openai-fast', label: 'GPT-OSS 20B (Free)', free: true }] },
 };
@@ -25,7 +26,7 @@ vi.mock('../../services/ProviderRegistry', () => ({
     getAllIds: vi.fn(() => Object.keys(mockProviders)),
     getProvider: vi.fn((id: string) => {
       const p = mockProviders[id];
-      return p ? { id: p.id, name: p.name, needsApiKey: p.needsApiKey, baseUrl: p.baseUrl, defaultEnabled: p.defaultEnabled, listingType: 'openai', headers: {} } : undefined;
+      return p ? { id: p.id, name: p.name, needsApiKey: p.needsApiKey, baseUrl: p.baseUrl, defaultEnabled: p.defaultEnabled, listingType: p.listingType ?? 'openai', headers: {} } : undefined;
     }),
     getModels: vi.fn((id: string) => (mockProviders[id]?.models || []).map(m => ({ ...m, tools: true, vision: false }))),
     getDefaultModel: vi.fn((id: string) => mockProviders[id]?.models[0]?.id || ''),
@@ -67,7 +68,7 @@ describe('useProviderStore', () => {
       await useProviderStore.getState().loadProviders();
       const state = useProviderStore.getState();
       expect(state.initialised).toBe(true);
-      expect(Object.keys(state.providers)).toEqual(['openai', 'anthropic', 'local-llm', 'opencode', 'pollinations']);
+      expect(Object.keys(state.providers)).toEqual(['openai', 'anthropic', 'local-llm', 'ollama', 'opencode', 'pollinations']);
       expect(state.providers.openai).toBeDefined();
       expect(state.providers.openai.apiKey).toBe('');
       expect(state.providers.openai.model).toBe('gpt-4o');
@@ -314,6 +315,27 @@ describe('useProviderStore', () => {
       // The free model should be detected from pricing
       const mini = models.find(m => m.id === 'gpt-4o-mini');
       expect(mini?.free).toBe(true);
+    });
+
+    it('fetches Ollama models from its configured base URL with bearer auth', async () => {
+      useProviderStore.getState().setProviderBaseUrl('ollama', 'https://codespace.example/v1');
+      useProviderStore.getState().setProviderKey('ollama', 'proxy-token');
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+        JSON.stringify({ data: [{ id: 'qwen3.5:4b' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ));
+
+      try {
+        const models = await useProviderStore.getState().fetchModels('ollama');
+        expect(fetchSpy).toHaveBeenCalledWith(
+          'https://codespace.example/v1/models',
+          expect.objectContaining({ headers: { Authorization: 'Bearer proxy-token' } }),
+        );
+        expect(models).toEqual([expect.objectContaining({ id: 'qwen3.5:4b', label: 'qwen3.5:4b' })]);
+        expect(useProviderStore.getState().modelListStatus.ollama).toBe('live');
+      } finally {
+        fetchSpy.mockRestore();
+      }
     });
 
     it('handles providers without listingType gracefully', async () => {

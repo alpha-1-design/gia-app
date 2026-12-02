@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Target, Plus, Pause, Play, Trash2, ChevronDown, ChevronRight,
@@ -150,7 +151,7 @@ export default function AutonomyModule() {
       setPriority('medium');
       setShowCreate(false);
     } catch (e) {
-      console.error('Failed to create goal:', e);
+      logger.error('Failed to create goal:', e);
       useGiaStore.getState().addNotification('Failed to create goal');
     }
     setCreating(false);

@@ -30,6 +30,8 @@ export interface SetupStatus {
   hasBusybox: boolean;
   hasShell: boolean;
   os?: 'alpine' | 'ubuntu' | 'unknown';
+  hasAlpine?: boolean;
+  hasUbuntu?: boolean;
 }
 
 export interface PackageCmdResult {
@@ -42,7 +44,7 @@ export interface PackageCmdResult {
 // ---------------------------------------------------------------------------
 
 interface GIASetupPlugin {
-  downloadRootfs(opts: { arch?: string; archId?: number; os?: string }): Promise<{ success: boolean; message: string }>;
+  downloadRootfs(opts: { arch?: string; archId?: number; os?: string; forceReinstall?: boolean }): Promise<{ success: boolean; message: string }>;
   execCommand(opts: { command: string; timeout?: number }): Promise<PackageCmdResult>;
   installPackage(opts: { packageName: string }): Promise<PackageCmdResult>;
   removePackage(opts: { packageName: string }): Promise<PackageCmdResult>;
@@ -122,7 +124,7 @@ export function useSandboxSetup() {
   }, []);
 
   // Start the full on-device setup
-  const startSetup = useCallback(async (arch?: string, os?: string): Promise<SetupStatus | null> => {
+  const startSetup = useCallback(async (arch?: string, os?: string, forceReinstall = false): Promise<SetupStatus | null> => {
     const p = plugin.current;
     if (!p) {
       logger.warn('[useSandboxSetup] Plugin not available (web)');
@@ -138,7 +140,7 @@ export function useSandboxSetup() {
     setLog([`[setup] Starting on-device ${osLabel} installation...`]);
 
     try {
-      const result = await p.downloadRootfs({ arch: arch || 'aarch64', os: os || 'alpine' });
+      const result = await p.downloadRootfs({ arch: arch || 'aarch64', os: os || 'alpine', forceReinstall });
 
       // "downloadRootfs resolved" is not the same as "the rootfs works".
       // Always re-read native status and only show Ready when it verifies.

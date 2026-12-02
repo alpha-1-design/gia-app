@@ -3,6 +3,12 @@ import { createRoot } from 'react-dom/client'
 import './styles/globals.css'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary'
+import { crashDiagnostics, trackInteractions } from './utils/crashDiagnostics'
+
+// Installed before the first render so it can catch an update-depth loop that
+// fires on mount. Captures stay local (memory + sessionStorage) — see ISSUES.md #1.
+crashDiagnostics.install();
+trackInteractions();
 
 const root = createRoot(document.getElementById('root')!);
 

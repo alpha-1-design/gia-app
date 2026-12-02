@@ -8,6 +8,7 @@
  */
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { logger } from '../utils/logger';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -52,10 +53,10 @@ function getPlugin(): unknown {
     if (isNative || isAvailable) {
       return registerPlugin('GIATerminal');
     }
-    console.warn('[TerminalService] GIATerminal plugin not available');
+    logger.warn('[TerminalService] GIATerminal plugin not available');
     return null;
   } catch {
-    console.warn('[TerminalService] @capacitor/core not available (likely web)');
+    logger.warn('[TerminalService] @capacitor/core not available (likely web)');
     return null;
   }
 }
@@ -159,7 +160,7 @@ class TerminalService {
     timeout?: number,
   ): Promise<ExecResult> {
     if (!this.resolvePlugin()) {
-      console.warn('[TerminalService] exec() called but plugin unavailable', {
+      logger.warn('[TerminalService] exec() called but plugin unavailable', {
         command,
         workdir,
         timeout,
@@ -185,7 +186,7 @@ class TerminalService {
         sessionId: result.sessionId ?? '',
       };
     } catch (error) {
-      console.error('[TerminalService] exec() failed:', error);
+      logger.error('[TerminalService] exec() failed:', error);
       throw new Error(`Terminal exec failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -207,7 +208,7 @@ class TerminalService {
     try {
       return await this.p.spawn({ command, workdir: workdir || '' });
     } catch (error) {
-      console.error('[TerminalService] spawn() failed:', error);
+      logger.error('[TerminalService] spawn() failed:', error);
       throw new Error(`Terminal spawn failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -232,7 +233,7 @@ class TerminalService {
         exitCode: r.exitCode ?? -1,
       };
     } catch (error) {
-      console.error('[TerminalService] readOutput() failed:', error);
+      logger.error('[TerminalService] readOutput() failed:', error);
       throw new Error(`Terminal readOutput failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -244,14 +245,14 @@ class TerminalService {
    */
   async kill(sessionId: string): Promise<void> {
     if (!this.resolvePlugin()) {
-      console.warn('[TerminalService] kill() called but plugin unavailable');
+      logger.warn('[TerminalService] kill() called but plugin unavailable');
       return;
     }
 
     try {
       await this.p.kill({ sessionId });
     } catch (error) {
-      console.error('[TerminalService] kill() failed:', error);
+      logger.error('[TerminalService] kill() failed:', error);
       throw new Error(`Terminal kill failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -263,7 +264,7 @@ class TerminalService {
    */
   async listSessions(): Promise<SessionInfo[]> {
     if (!this.resolvePlugin()) {
-      console.warn('[TerminalService] listSessions() called but plugin unavailable');
+      logger.warn('[TerminalService] listSessions() called but plugin unavailable');
       return [];
     }
 
@@ -271,7 +272,7 @@ class TerminalService {
       const result = await this.p.listSessions();
       return (result.sessions ?? []) as SessionInfo[];
     } catch (error) {
-      console.error('[TerminalService] listSessions() failed:', error);
+      logger.error('[TerminalService] listSessions() failed:', error);
       throw new Error(`Terminal listSessions failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -283,7 +284,7 @@ class TerminalService {
    */
   async getFSInfo(): Promise<FSInfo> {
     if (!this.resolvePlugin()) {
-      console.warn('[TerminalService] getFSInfo() called but plugin unavailable');
+      logger.warn('[TerminalService] getFSInfo() called but plugin unavailable');
       return { totalBytes: 0, freeBytes: 0, usedBytes: 0 };
     }
 
@@ -295,7 +296,7 @@ class TerminalService {
         usedBytes: result.usedBytes ?? 0,
       };
     } catch (error) {
-      console.error('[TerminalService] getFSInfo() failed:', error);
+      logger.error('[TerminalService] getFSInfo() failed:', error);
       throw new Error(`Terminal getFSInfo failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -307,7 +308,7 @@ class TerminalService {
    */
   async getStatus(): Promise<StatusInfo> {
     if (!this.resolvePlugin()) {
-      console.warn('[TerminalService] getStatus() called but plugin unavailable');
+      logger.warn('[TerminalService] getStatus() called but plugin unavailable');
       return { running: false, sessionCount: 0 };
     }
 
@@ -318,7 +319,7 @@ class TerminalService {
         sessionCount: result.sessionCount ?? 0,
       };
     } catch (error) {
-      console.error('[TerminalService] getStatus() failed:', error);
+      logger.error('[TerminalService] getStatus() failed:', error);
       throw new Error(`Terminal getStatus failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -338,7 +339,7 @@ class TerminalService {
       const result = await (this.p as GiaTerminalPlugin).reinstallRootfs();
       return { success: result.success, message: result.message };
     } catch (error) {
-      console.error('[TerminalService] reinstallRootfs() failed:', error);
+      logger.error('[TerminalService] reinstallRootfs() failed:', error);
       throw new Error(`Rootfs reinstall failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }

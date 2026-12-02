@@ -2,7 +2,7 @@
 
 ## Commands
 
-Exact commands (CI runs the middle three in this order, `.github/workflows/ci.yml`, Node 22):
+Exact commands (CI runs the middle three in this order, `.github/workflows/ci.yml`, Node 24):
 
 ```bash
 npm ci --legacy-peer-deps   # no .npmrc — flag is mandatory; CONTRIBUTING.md's plain `npm install` is wrong
@@ -30,7 +30,7 @@ Focused checks:
 - Root `config.json` is runtime config (imported by `src/config/appConfig.ts`) — shipped defaults for app name, orb/motion defaults, local model (`onnx-community/Qwen2.5-1.5B-Instruct`). Per-device user settings always win.
 - **No env vars needed for local dev.** `.env.example` (`GEMINI_API_KEY`, `APP_URL`) is an unused Google AI Studio template leftover — nothing in `src/`, `server/`, or `scripts/` reads it. (`metadata.json` is that applet's metadata.)
 - **Generated / never hand-edit**: `dist/` and `android/app/src/main/assets/public/**` are gitignored and refreshed by `npm run build` / `npx cap sync android`. There is no other codegen — `package.json` has no generate script.
-- Dev server: `npm run dev` runs `node server/sandbox-server.cjs & vite --port=3000 --host=0.0.0.0`; Vite proxies `/api/sandbox` → `localhost:3081`. Sandbox needs an Alpine rootfs (`scripts/setup-alpine-sandbox.sh`, gitignored) and **refuses unsafe host fallback** when missing. The `&` sandbox process is never cleaned up — repeated `npm run dev` leaves an orphan holding :3081 (no EADDRINUSE handling in `server/sandbox-server.cjs`); kill it manually. Optional env overrides (all `SANDBOX_`-prefixed): `SANDBOX_PORT`, `SANDBOX_ROOTFS`, `SANDBOX_WORKSPACE`, `SANDBOX_PROOT_BIN`, `SANDBOX_USE_DOCKER` (`server/sandbox-server.cjs`).
+- Dev server: `npm run dev` runs `node server/sandbox-server.cjs & vite --port=3000 --host=0.0.0.0`; Vite proxies `/api/sandbox` → `localhost:3081` and `/api/pollinations` → `https://text.pollinations.ai/openai` (proxy strips `Origin`/`Referer`; browser-origin calls are Turnstile-blocked, so the keyless Free provider only works through the dev/preview proxy). Sandbox needs an Alpine rootfs (`scripts/setup-alpine-sandbox.sh`, gitignored) and **refuses unsafe host fallback** when missing. The `&` sandbox process is never cleaned up — repeated `npm run dev` leaves an orphan holding :3081 (no EADDRINUSE handling in `server/sandbox-server.cjs`); kill it manually. Optional env overrides (all `SANDBOX_`-prefixed): `SANDBOX_PORT`, `SANDBOX_ROOTFS`, `SANDBOX_WORKSPACE`, `SANDBOX_PROOT_BIN`, `SANDBOX_USE_DOCKER` (`server/sandbox-server.cjs`).
 - Themes via `data-theme` on `<html>`: `dark`, `light`, `obsidian-aurora` (**default** — store initial state), `system`. Vars in `src/styles/globals.css`.
 
 ## Generation & streaming
@@ -52,7 +52,7 @@ Flow: `useChatState → useChatGeneration → GiaBrain.generate() → provider a
 
 ## Providers & failover
 
-- `src/services/ProviderRegistry.ts`: 22 providers, default active provider `opencode` (OpenCode Zen) with default model `deepseek-v4.1-flash`.
+- `src/services/ProviderRegistry.ts`: 23 providers, default active provider `opencode` (OpenCode Zen) with default model `deepseek-v4.1-flash`.
 - `src/services/brain/ResilientRelay.ts`: `pickFallback()` only cycles **same-provider models** (never cross-provider); cross-provider moves come from `pickFallbackProvider()` in `ErrorHandlingService`/`subAgent`, plus backoff capped at 45s. Health ranking via `ProviderMonitor`.
 - `capacitor.config.ts` sets `CapacitorHttp.enabled = false` — **critical**: the native bridge buffers whole responses and breaks incremental streaming.
 
@@ -70,7 +70,7 @@ Flow: `useChatState → useChatGeneration → GiaBrain.generate() → provider a
 | RAGService/LocalLLM | `services/RAGService.ts`, `LocalLLMService.ts` | Local embeddings/LLMs (Transformers WASM) |
 | MCPManager | `services/MCPManager.ts` | MCP lifecycle (OAuth redirect `gia://mcp-oauth-callback`) |
 | TerminalService | `services/TerminalService.ts` | Native shell + smart timeouts |
-| OrbAssistant/OrbControl | `services/OrbAssistant.ts`, `services/tools/orbControl.ts` | Floating Android orb actions |
+| OrbControlActions/OrbControl | `services/OrbControlActions.ts`, `services/tools/orbControl.ts` | Floating Android orb actions |
 
 ## State
 
@@ -90,7 +90,7 @@ Vitest 4, `globals: true`, `jsdom`, `setupFiles: ./src/test/setup.ts` (mocks Ind
 
 ## Conventions
 
-- Functional components + hooks only. TypeScript strict; Zod for tool inputs; avoid `any`.
+- Functional components + hooks only. TypeScript strict (`noUnusedLocals`/`noUnusedParameters` on — `tsc -b` fails on dead symbols, don't disable them); Zod for tool inputs; avoid `any`.
 - Tailwind v4 utilities + CSS vars (`var(--gia-*)`/`--mod-*`) for theming; Lucide icons; `clsx` for conditional classes.
 - No comments unless explicitly asked. Follow existing patterns; check neighbors before adding a dependency. (`CONTRIBUTING.md` says to document `GiaBrain.ts` and claims Prettier is used — neither matches reality; ignore both.)
 - Local-first rule: no new deps/flows that require a central cloud backend, no telemetry (CONTRIBUTING.md).
@@ -106,4 +106,4 @@ Vitest 4, `globals: true`, `jsdom`, `setupFiles: ./src/test/setup.ts` (mocks Ind
 
 ## CI
 
-`.github/workflows/ci.yml`: Node 22, `npm ci --legacy-peer-deps` → `lint` → `test:run` → `build`. `deploy-pages.yml` runs `cp landing.html index.html && npm run build` (Pages overwrites `index.html` from `landing.html` — don't treat the committed `index.html` as the landing deploy source). `build-apk.yml` builds the Android APK on main/staging/tags.
+`.github/workflows/ci.yml`: Node 24, `npm ci --legacy-peer-deps` → `lint` → `test:run` → `build`, plus an `android-compile` job that regenerates the Gradle wrapper and runs `./gradlew :app:compileDebugJavaWithJavac`. `deploy-pages.yml` runs `cp landing.html index.html && npm run build` (Pages overwrites `index.html` from `landing.html` — don't treat the committed `index.html` as the landing deploy source). `build-apk.yml` builds the Android APK on main/staging/tags (Node 24, Temurin 21).

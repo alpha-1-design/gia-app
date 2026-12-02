@@ -182,10 +182,13 @@ const MessageRow = memo<MessageRowProps>(({
   // defeated the memoization.)
   const liveThought = useGiaStore(s => s.liveThoughts[msg.id]);
   const liveSegs = useGiaStore(s => s.liveSegments[msg.id]);
+  const liveTool = useGiaStore(s => s.liveTools[msg.id] ?? null);
   const allowsMemory = useGiaIdentity(s => s.identity.allowsMemory);
-  // Protocols for this message only; shallow-compare so unrelated
-  // protocol updates (other messages, other progress ticks) don't
-  // re-render this row.
+  // Protocols for this message only; shallow-compare so unrelated protocol
+  // updates don't re-render this row. `setProgress` bails out of the store
+  // write when the value didn't change, so repeated identical ticks no longer
+  // invalidate this selector — the fix for the in-message indicator lagging
+  // the protocol panel (ISSUES.md #10).
   const myProtocols = useProtocolStore(useShallow(s =>
     s.consoleProtocols.filter(p => p.messageId === msg.id)
   ));
@@ -298,6 +301,7 @@ const MessageRow = memo<MessageRowProps>(({
                   durationMs={jobDuration}
                   phase={thinkingPhase}
                   plan={job.plan}
+                  liveTool={liveTool}
                 />
               </div>
             ) : null}
@@ -350,7 +354,7 @@ const MessageRow = memo<MessageRowProps>(({
                   <div className="token-reveal">
                     <MarkdownRenderer content={displayContent} sources={msg.sources} isStreaming={isStreaming} />
                     {isStreaming && displayContent && loading && (
-                      <StreamingCursor phase={thinkingPhase} currentTool={currentTool} />
+                      <StreamingCursor phase={thinkingPhase} currentTool={liveTool ?? currentTool} />
                     )}
                     {expandedMsgs.has(msg.id) && (
                       <button onClick={() => setExpandedMsgs(prev => { const n = new Set(prev); n.delete(msg.id); return n; })} className="mt-2 text-[11px] font-medium flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors" style={{ background: 'rgba(168,85,247,0.1)', color: '#a855f7' }}>

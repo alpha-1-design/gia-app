@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { logger } from '../../utils/logger';
 import { motion } from 'motion/react';
 import { Activity, Brain, CheckCircle2, Clock3, Cpu, GitBranch, Loader2, PlugZap, Save, Server, Trash2, UserRoundPlus, X } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -29,7 +30,7 @@ export const NexusPage: React.FC<{ onBack: () => void; onOpenMcp?: () => void }>
   })));
   useEffect(() => {
     MCPManager.init().catch(error => {
-      console.error('[NexusPage] MCP initialization failed:', error);
+      logger.error('[NexusPage] MCP initialization failed:', error);
     });
   }, []);
   const run = activeRun;

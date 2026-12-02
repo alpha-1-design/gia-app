@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Terminal, ArrowUpRight } from 'lucide-react';
+import { RefreshCw, Terminal, ArrowUpRight, MessageSquare } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { SubPageHeader } from './SubPageHeader';
 import SandboxSetupPanel from '../SandboxSetupPanel';
 import termuxService from '../../services/TermuxService';
 import type { TermuxStatus } from '../../services/GIAIntent';
+import { useGiaStore } from '../../store/useGiaStore';
 
 /**
  * Termux bridge status. Deliberately monochrome: the state is one word, the
@@ -104,8 +105,25 @@ export const TerminalPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     <div className="flex flex-col h-full">
       <SubPageHeader title="Root Terminal & Linux Shell" onBack={onBack} />
       <div className="flex-1 overflow-y-auto">
-        <div className="px-3 pt-3">
+        <div className="px-3 pt-3 space-y-2">
           <TermuxCard />
+          <button
+            onClick={() => {
+              const store = useGiaStore.getState();
+              store.setPendingInput('Run this in the terminal: ', { autoSend: false });
+              store.setModule('chat');
+              onBack();
+            }}
+            className="w-full gia-card p-3.5 flex items-center gap-2.5 text-left tap-feedback"
+          >
+            <MessageSquare size={15} style={{ color: 'var(--gia-muted)' }} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold" style={{ color: 'var(--gia-text)' }}>Ask GIA to run a command</p>
+              <p className="text-[10.5px] leading-relaxed mt-0.5" style={{ color: 'var(--gia-muted)' }}>
+                Opens chat with the prompt pre-filled so GIA can use the terminal for you.
+              </p>
+            </div>
+          </button>
         </div>
         <SandboxSetupPanel />
       </div>

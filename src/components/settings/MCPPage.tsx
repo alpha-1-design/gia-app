@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { logger } from '../../utils/logger';
 import { Plus, X, Power, PowerOff, Loader2, Globe, Terminal, Lock, PlugZap } from 'lucide-react';
 import { useMCPStore, type MCPServerConfig, type MCPStoreState } from '../../store/useMCPStore';
 import MCPManager from '../../services/MCPManager';
@@ -25,7 +26,7 @@ export const MCPPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const native = isNativePlatform();
 
   useEffect(() => {
-    MCPManager.init().catch((e) => { console.error('[MCPPage] MCPManager init failed:', e); });
+    MCPManager.init().catch((e) => { logger.error('[MCPPage] MCPManager init failed:', e); });
   }, []);
 
   const handleConnect = async (id: string) => {

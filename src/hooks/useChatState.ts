@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { logger } from '../utils/logger';
 import { useGiaStore } from '../store/useGiaStore';
 import { useDraftStore } from '../store/useDraftStore';
 import { getMentionableAgents } from '../utils/mentionableAgents';
@@ -337,7 +338,7 @@ export function useChatState() {
       if (url.startsWith('gia://mcp-oauth-callback')) {
         import('../services/MCPManager').then(({ default: MCPManager }) => {
           MCPManager.handleOAuthCallback(url).catch((e) => {
-            console.error('[Chat] MCP OAuth callback failed:', e);
+            logger.error('[Chat] MCP OAuth callback failed:', e);
             useGiaStore.getState().addNotification('❌ MCP OAuth failed');
           });
         });

@@ -1,6 +1,6 @@
 {
   "version": "2.4.0.19",
-  "updated": "2026-10-24",
+  "updated": "2026-11-12",
   "sections": [
     {
       "id": "start",
@@ -205,6 +205,7 @@
         { "type": "p", "text": "GIA includes a battle-tested on-device Linux terminal — Alpine 3.21 (~3MB) or Ubuntu 24.04 (~28MB) via proot, no root required — verified on TECNO KL5 Android 14 arm64 (275 MB → 1129 MB after Full Install, Shell proot + PR_SET_DUMPABLE, apk/apt). Install from Settings → Terminal → System." },
         { "type": "ul", "items": [
           "Install: System → Install Alpine (3 mirrors, 3 retries each) or Ubuntu (arm64/24.04.5 flat URL). Rootfs extraction now strips ./ prefix and defers applet symlinks — no more EROFS on /bin/sh.",
+          "Alpine and Ubuntu use separate rootfs directories. Switching to an already installed distro preserves its packages and workspace; the older shared rootfs is migrated in place.",
           "Full Install: One-tap batch adds Python 3.12, Node 22, Git, build tools and workspace folders (data/documents/downloads/projects/scripts/tools). Hides after first success; use Update Packages thereafter.",
           "Packages: Browse and install packages from the Packages tab — Languages, Dev Tools, Networking, Data, Media.",
           "Files: Manage workspace folders (projects, downloads, scripts, documents, data, tools).",
@@ -229,7 +230,7 @@
           "Groq: Ultra-fast inference, all models free, great for quick responses.",
           "HuggingFace: Open-weight models via API.",
           "DeepSeek, Mistral, xAI (Grok), Together AI, Cerebras, Cohere, and more.",
-          "Local: Ollama, LM Studio, or on-device Qwen LLM (zero API key).",
+          "Local: Ollama, LM Studio, or on-device Qwen LLM. Remote Ollama endpoints can be configured in Engine Room; expose Ollama only behind authentication.",
           "Smart Fallback: If one provider is rate-limited, GIA automatically falls back to another connected provider."
         ]}
       ]

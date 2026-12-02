@@ -232,6 +232,7 @@ class GIACoreServices {
     if (this.maintenanceInterval) return;
 
     this.maintenanceInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       useMemoryStore.getState().compactMemories();
       useKnowledgeGraphStore.getState().applyDecay();
       useKnowledgeGraphStore.getState().compact();

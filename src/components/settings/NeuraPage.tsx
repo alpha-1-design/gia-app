@@ -37,6 +37,12 @@ interface Projected {
 
 const SPHERE_R = 220;
 
+// Level-of-detail thresholds (ISSUES.md #11). A radial-gradient glow per node
+// at 60fps is what made a full graph feel slow, so past this many nodes only
+// the front-most ones get the full treatment; the rest are plain dots.
+const LOD_DETAIL_NODES = 220;
+const LOD_LABEL_NODES = 80;
+
 function nodeSize(e: Entity): number {
   return 5 + Math.min(e.mentionCount / 4, 1) * 16;
 }
@@ -183,6 +189,18 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     const proj = project();
     const selId = selected?.id;
 
+    // Per-frame lookup tables. The old edge loop did `proj.find(...)` for both
+    // endpoints of every relationship — O(n·m) and a new hex→rgb parse per
+    // node per edge. Both are pure waste at 60fps.
+    const projNodes = new Map(proj.map(p => [p.id, p]));
+    const probeRgb = (hex: string) => {
+      const n = parseInt(hex.replace('#', ''), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    };
+    const nodeRgb = new Map(proj.map(p => [p.id, probeRgb(p.color)]));
+    const edgeRgb = new Map<string, { r: number; g: number; b: number }>();
+    const glowGradients = new Map<string, CanvasGradient>();
+
     const q = query.toLowerCase().trim();
     const hl = q ? new Set(entities.filter(e =>
       e.name.toLowerCase().includes(q) || e.description.toLowerCase().includes(q) || e.aliases.some(a => a.toLowerCase().includes(q))
@@ -257,15 +275,20 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       ctx.stroke();
     }
 
+    // ── Level of detail — decide which nodes get the expensive treatment ──
+    // `proj` is already sorted back-to-front, so the tail of the array is the
+    // front-most set. Selected/search-matched nodes are always detailed.
+    const lod = proj.length > LOD_DETAIL_NODES;
+    const detailFloor = lod ? Math.max(0, proj.length - LOD_DETAIL_NODES) : 0;
+    const labelFloor = lod ? Math.max(0, proj.length - LOD_LABEL_NODES) : 0;
+    const isDetailed = (i: number, id: string) =>
+      !lod || i >= detailFloor || id === selId || !!hl?.has(id);
+
     // ── Edges — MiroFish schooling: gradient, depth-faded, dash flow + traveling particle ──
     const drawn = new Set<string>();
-    const hexToRgb = (h: string) => {
-      const n = parseInt(h.replace('#',''),16);
-      return { r:(n>>16)&255, g:(n>>8)&255, b:n&255 };
-    };
     for (const rel of relationships) {
-      const a = proj.find(n => n.id === rel.sourceId);
-      const b = proj.find(n => n.id === rel.targetId);
+      const a = projNodes.get(rel.sourceId);
+      const b = projNodes.get(rel.targetId);
       if (!a || !b) continue;
       const k = [rel.sourceId, rel.targetId].sort().join('-');
       if (drawn.has(k)) continue;
@@ -273,6 +296,10 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
       const isSel = selId && (rel.sourceId === selId || rel.targetId === selId);
       const isHl = hl && (hl.has(rel.sourceId) || hl.has(rel.targetId));
+
+      // At scale, skip the dash flow, outer glow and traveling particle for
+      // edges that are neither selected nor search-matched.
+      const isQuiet = lod && !isSel && !isHl;
 
       const edgePhase = drawn.size * 0.73;
       const pulse = Math.sin(now * 0.0022 + edgePhase) * 0.22 + 0.78;
@@ -283,14 +310,16 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const alpha = baseAlpha * pulse * depthFade;
       const lw = isSel ? 1.9 + rel.strength * 2.1 : isHl ? 1.0 : 0.55 + rel.strength * 0.9;
       const color = EDGE_COLORS[rel.type] || '#94a3b8';
-      const c = hexToRgb(color);
-      const ac = hexToRgb(a.color);
-      const bc = hexToRgb(b.color);
+      const c = edgeRgb.get(color) ?? probeRgb(color);
+      if (!edgeRgb.has(color)) edgeRgb.set(color, c);
+      const ac = nodeRgb.get(a.id)!;
+      const bc = nodeRgb.get(b.id)!;
 
       const midX = (a.sx + b.sx) / 2;
       const midY = (a.sy + b.sy) / 2;
       const dist = Math.sqrt((b.sx - a.sx) ** 2 + (b.sy - a.sy) ** 2);
-      const bulge = Math.min(dist * 0.28, 44);
+      // Bulge/curve is purely decorative — straight lines are much cheaper.
+      const bulge = isQuiet ? 0 : Math.min(dist * 0.28, 44);
       const angle = Math.atan2(b.sy - a.sy, b.sx - a.sx);
       const cpx = midX + Math.cos(angle + Math.PI / 2) * bulge;
       const cpy = midY + Math.sin(angle + Math.PI / 2) * bulge;
@@ -303,12 +332,15 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
       ctx.beginPath();
       ctx.moveTo(cx + a.sx, cy + a.sy);
-      ctx.quadraticCurveTo(cx + cpx, cy + cpy, cx + b.sx, cy + b.sy);
+      if (bulge === 0) ctx.lineTo(cx + b.sx, cy + b.sy);
+      else ctx.quadraticCurveTo(cx + cpx, cy + cpy, cx + b.sx, cy + b.sy);
       ctx.strokeStyle = grad;
       ctx.globalAlpha = 1;
       ctx.lineWidth = lw;
       // Subtle dash flow on non-selected edges — like Miro fish schooling direction
-      if (!isSel) {
+      if (isQuiet) {
+        ctx.setLineDash([]);
+      } else if (!isSel) {
         ctx.setLineDash([7, 5]);
         ctx.lineDashOffset = -(now * 0.018 + edgePhase * 6) % 12;
       } else {
@@ -316,6 +348,8 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       }
       ctx.stroke();
       ctx.setLineDash([]);
+
+      if (isQuiet) continue;
 
       // Soft outer glow (depth-aware)
       ctx.shadowColor = color;
@@ -343,7 +377,8 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     ctx.setLineDash([]);
 
     // ── Nodes ──
-    for (const p of proj) {
+    for (let i = 0; i < proj.length; i++) {
+      const p = proj[i];
       const sx = cx + p.sx;
       const sy = cy + p.sy;
       const sr = p.sr;
@@ -351,17 +386,38 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       const isHl = hl?.has(p.id);
       const back = (p.depth + SPHERE_R) / (SPHERE_R * 2);
       const front = isSel ? 1 : isHl ? 0.95 : 0.3 + back * 0.7;
+      const detailed = isDetailed(i, p.id);
 
-      // Outer glow
+      // Background nodes at scale: one flat dot, no gradient, no ring.
+      if (!detailed) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.globalAlpha = Math.max(0.35, front * 0.8);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      // Outer glow — reused gradient per colour instead of one per node.
       const glowRadius = sr * (isSel ? 8 : 5);
-      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowRadius);
-      g.addColorStop(0, isSel ? `${p.color}55` : `${p.color}18`);
-      g.addColorStop(1, 'transparent');
+      const glowCacheKey = `${p.color}:${isSel ? 1 : 0}`;
+      let g = glowGradients.get(glowCacheKey);
+      if (!g) {
+        g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, isSel ? `${p.color}55` : `${p.color}18`);
+        g.addColorStop(1, 'transparent');
+        glowGradients.set(glowCacheKey, g);
+      }
+      // Draw the unit gradient at the node's position/scale.
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(glowRadius, glowRadius);
       ctx.globalAlpha = Math.max(0.4, front);
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(sx, sy, glowRadius, 0, Math.PI * 2);
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       if (isSel) {
         // Pulse ring
@@ -407,8 +463,8 @@ export const NeuraPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // Label
-      if (zoom.current > 0.5 || isSel || isHl) {
+      // Label — at scale only the front-most nodes keep their text.
+      if ((zoom.current > 0.5 && (i >= labelFloor || isSel || isHl)) || isSel || isHl) {
         const fs = Math.max(7, Math.min(11, 9.5 * zoom.current));
         ctx.font = `${isSel ? '600 ' : ''}${fs}px system-ui, -apple-system, sans-serif`;
         ctx.textAlign = 'center';

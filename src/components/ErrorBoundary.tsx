@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Clipboard, RefreshCw } from 'lucide-react';
+import { crashDiagnostics } from '../utils/crashDiagnostics';
 
 interface Props { children: React.ReactNode; name: string }
 interface State { hasError: boolean; error: Error | null }
@@ -12,6 +13,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     const detail = `${error.name}: ${error.message}\n${error.stack?.split('\n').slice(0, 3).join('\n') || ''}\n\nComponent stack:\n${info.componentStack?.split('\n').slice(0, 5).join('\n') || ''}`;
     try { sessionStorage.setItem(`gia:error:${this.props.name}`, detail); } catch { /* sessionStorage may be full */ }
+    crashDiagnostics.recordFromBoundary(this.props.name, error, info.componentStack);
     console.error(`[ErrorBoundary] ${this.props.name} crashed:`, error, info);
   }
 

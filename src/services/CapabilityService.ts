@@ -23,6 +23,7 @@ import MCPManager from './MCPManager';
 import whisperService from './WhisperService';
 import LocalLLMService from './LocalLLMService';
 import { crossDeviceMesh, type CapabilityMeshPayload } from './CrossDeviceMesh';
+import { logger } from '../utils/logger';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -306,7 +307,7 @@ class CapabilityService {
         os = parsed.os;
         distroId = parsed.distroId;
       } catch (e) {
-        console.warn('[CapabilityService] shell probe failed:', e);
+        logger.warn('[CapabilityService] shell probe failed:', e);
       }
     }
 
@@ -368,7 +369,7 @@ class CapabilityService {
     try {
       this.broadcastProfile();
     } catch (e) {
-      console.warn('[CapabilityService] mesh broadcast failed:', e);
+      logger.warn('[CapabilityService] mesh broadcast failed:', e);
     }
     return scan;
   }
@@ -425,7 +426,7 @@ class CapabilityService {
     try {
       await this.scan(false);
     } catch (e) {
-      console.warn('[CapabilityService] warm scan failed:', e);
+      logger.warn('[CapabilityService] warm scan failed:', e);
     }
   }
 }

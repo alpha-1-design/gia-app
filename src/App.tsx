@@ -148,6 +148,8 @@ const ModuleView: React.FC = () => {
   );
 };
 
+
+
 const App: React.FC = () => {
   const { setModule, showTerminal, setShowTerminal, notifications, clearNotification, theme, reduceMotion, addNotification, autoStartWakeWord, fullScreenMode } = useGiaStore(useShallow(s => ({
       setModule: s.setModule,
@@ -559,7 +561,10 @@ const App: React.FC = () => {
     // SmartNotification digest — deliver batched (non-urgent) notifications as
     // a summary every 5 minutes and whenever connectivity returns.
     const flushOnOnline = () => useNotificationStore.getState().flushDigests();
-    const digestTimer = setInterval(flushOnOnline, 5 * 60 * 1000);
+    const digestTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      flushOnOnline();
+    }, 5 * 60 * 1000);
     window.addEventListener('online', flushOnOnline);
 
     // Offline queue — when connectivity returns, replay any tool calls that

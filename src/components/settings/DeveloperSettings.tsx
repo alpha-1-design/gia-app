@@ -5,6 +5,7 @@ import { corsProxy } from '../../services/CorsProxy';
 import { useGiaStore } from '../../store/useGiaStore';
 import { featureFlags } from '../../services/GIACoreServices';
 import { logger } from '../../utils/logger';
+import { crashDiagnostics, type CrashCapture } from '../../utils/crashDiagnostics';
 
 // Human-friendly labels for the internal feature-flag system. Toggling a flag
 // enables/disables that background service — persisted across restarts.
@@ -44,6 +45,14 @@ export const DeveloperSettings: React.FC = () => {
   // ── Network debugging ──────────────────────────────────────────
   const [networkLogs, setNetworkLogs] = useState<{ time: string; url: string; status: number; ms: number }[]>([]);
   const [capturingNetwork, setCapturingNetwork] = useState(false);
+
+  // ── Crash diagnostics (ISSUES.md #1) ───────────────────────────
+  const [crashes, setCrashes] = useState<CrashCapture[]>(() => crashDiagnostics.getCaptures());
+  const refreshCrashes = useCallback(() => setCrashes(crashDiagnostics.getCaptures()), []);
+  const clearCrashes = useCallback(() => {
+    crashDiagnostics.clear();
+    setCrashes([]);
+  }, []);
 
   // ── Feature flags ──────────────────────────────────────────────
   const [flags, setFlags] = useState<Record<string, boolean>>(() => {
@@ -362,6 +371,58 @@ export const DeveloperSettings: React.FC = () => {
         )}
         <p className="text-[9px] mt-1" style={{ color: 'var(--gia-muted-2)' }}>
           Monitor network requests made by GIA. Check the browser DevTools Network tab for full details.
+        </p>
+      </div>
+
+      {/* ── Crash Diagnostics ──────────────────────────────────── */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-[10px] font-medium" style={{ color: 'var(--gia-muted)' }}>
+            <ShieldAlert size={11} />
+            Crash Diagnostics
+          </span>
+          <div className="flex items-center gap-2">
+            <button onClick={refreshCrashes} className="text-[9px] px-2 py-0.5 rounded" style={{ background: 'var(--gia-bg-2)', color: 'var(--gia-muted)' }}>
+              Refresh
+            </button>
+            {crashes.length > 0 && (
+              <button onClick={clearCrashes} className="text-[9px] px-2 py-0.5 rounded" style={{ background: 'rgba(239,68,68,0.08)', color: '#f87171' }}>
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+        {crashes.length === 0 ? (
+          <p className="text-[9px]" style={{ color: 'var(--gia-muted-2)' }}>
+            No crashes captured on this session.
+          </p>
+        ) : (
+          <div className="max-h-40 overflow-y-auto space-y-1">
+            {crashes.map(c => (
+              <div key={c.id} className="rounded-lg p-2 text-[9px]" style={{ background: 'var(--gia-bg-2)' }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium" style={{ color: c.kind === 'error-185' ? '#f87171' : '#fbbf24' }}>{c.kind}</span>
+                  <span style={{ color: 'var(--gia-muted-2)' }}>{new Date(c.at).toLocaleTimeString()}</span>
+                </div>
+                <div className="mt-0.5 truncate font-mono" style={{ color: 'var(--gia-muted)' }}>{c.message}</div>
+                {c.trigger && <div style={{ color: 'var(--gia-muted-2)' }}>Trigger: {c.trigger}</div>}
+                {c.element && <div style={{ color: 'var(--gia-muted-2)' }}>Focused: {c.element}</div>}
+                {c.componentStack && (
+                  <pre className="mt-1 whitespace-pre-wrap break-words" style={{ color: 'var(--gia-muted-2)' }}>{c.componentStack}</pre>
+                )}
+                <button
+                  onClick={() => { try { navigator.clipboard?.writeText(JSON.stringify(c, null, 2)); addNotification('Crash detail copied'); } catch { /* clipboard unavailable */ } }}
+                  className="mt-1 text-[9px]"
+                  style={{ color: 'var(--gia-muted)' }}
+                >
+                  Copy detail
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-[9px] mt-1" style={{ color: 'var(--gia-muted-2)' }}>
+          Local only — captured in-memory and in sessionStorage. Used to diagnose the React #185 render loop.
         </p>
       </div>
 

@@ -174,7 +174,7 @@ describe('useSandboxSetup — native', () => {
 
     await act(async () => { await result.current.startSetup(); });
 
-    expect(plugin.downloadRootfs).toHaveBeenCalledWith({ arch: 'aarch64', os: 'alpine' });
+    expect(plugin.downloadRootfs).toHaveBeenCalledWith({ arch: 'aarch64', os: 'alpine', forceReinstall: false });
     expect(result.current.phase).toBe('ready');
     expect(result.current.progress).toBe(100);
     expect(result.current.isInstalling).toBe(false);
@@ -191,8 +191,18 @@ describe('useSandboxSetup — native', () => {
 
     await act(async () => { await result.current.startSetup('x86_64', 'ubuntu'); });
 
-    expect(plugin.downloadRootfs).toHaveBeenCalledWith({ arch: 'x86_64', os: 'ubuntu' });
+    expect(plugin.downloadRootfs).toHaveBeenCalledWith({ arch: 'x86_64', os: 'ubuntu', forceReinstall: false });
     expect(result.current.log[0]).toContain('Ubuntu 24.04');
+  });
+
+  it('passes forceReinstall when explicitly requested', async () => {
+    const { plugin } = setupNative();
+    const { result } = renderHook(() => useSandboxSetup());
+    await waitFor(() => expect(result.current.isNative).toBe(true));
+
+    await act(async () => { await result.current.startSetup('aarch64', 'alpine', true); });
+
+    expect(plugin.downloadRootfs).toHaveBeenCalledWith({ arch: 'aarch64', os: 'alpine', forceReinstall: true });
   });
 
   it('startSetup failure sets error phase, logs the message, and clears isInstalling', async () => {

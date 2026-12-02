@@ -81,6 +81,7 @@ export class ProactiveEngine {
 
   private async tick(): Promise<void> {
     try {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const store = useAutonomyStore.getState();
       if (!store.config.enabled) {
         // Nothing to do — stop burning a CPU wakeup every interval. The

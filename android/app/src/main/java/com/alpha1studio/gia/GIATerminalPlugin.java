@@ -56,7 +56,7 @@ public class GIATerminalPlugin extends Plugin {
     private void startTerminalService() {
         try {
             Context context = getContext();
-            File rootfsDir = new File(new File(context.getFilesDir(), "terminal"), "rootfs");
+            File rootfsDir = GIATerminalService.resolveRootfsDir(context);
             if (!GIATerminalService.rootfsHasCriticalBinaries(rootfsDir)) {
                 Log.i(TAG, "Skipping terminal service startup: rootfs is not installed");
                 return;
@@ -368,7 +368,12 @@ public class GIATerminalPlugin extends Plugin {
     // -----------------------------------------------------------------------
 
     private String currentRootfsPath() {
-        return new File(new File(getContext().getFilesDir(), "terminal"), "rootfs").getAbsolutePath();
+        try {
+            return GIATerminalService.resolveRootfsDir(getContext()).getAbsolutePath();
+        } catch (IOException e) {
+            Log.e(TAG, "Failed to resolve active rootfs", e);
+            return new File(new File(getContext().getFilesDir(), "terminal"), "rootfs").getAbsolutePath();
+        }
     }
 
     @PluginMethod
@@ -416,10 +421,11 @@ public class GIATerminalPlugin extends Plugin {
         String arch = call.getString("arch", "aarch64");
         int archId = call.getInt("archId", 0);
         String os = call.getString("os", "alpine");
+        boolean forceReinstall = call.getBoolean("forceReinstall", false);
 
         new Thread(() -> {
             try {
-                doDownloadRootfs(arch, archId, os);
+                doDownloadRootfs(arch, archId, os, forceReinstall);
                 startTerminalService();
                 downloadInProgress.set(false);
                 JSObject result = new JSObject();
@@ -435,15 +441,25 @@ public class GIATerminalPlugin extends Plugin {
         }, "rootfs-download").start();
     }
 
-    private void doDownloadRootfs(String arch, int archId, String os) throws IOException {
+    private void doDownloadRootfs(String arch, int archId, String os, boolean forceReinstall) throws IOException {
         Context ctx = getContext();
         File terminalDir = new File(ctx.getFilesDir(), "terminal");
-        File rootfsDir = new File(terminalDir, "rootfs");
         boolean isUbuntu = "ubuntu".equalsIgnoreCase(os);
+        String osId = isUbuntu ? "ubuntu" : "alpine";
+        GIATerminalService.resolveRootfsDir(terminalDir);
+        File rootfsDir = GIATerminalService.rootfsDirForOs(terminalDir, osId);
+        File stagingDir = new File(terminalDir, "rootfs-" + osId + ".installing");
+
+        if (!forceReinstall && GIATerminalService.rootfsHasCriticalBinaries(rootfsDir)) {
+            GIATerminalService.writeInstalledOsMarker(terminalDir, osId);
+            emitProgress("ready", 100, (isUbuntu ? "Ubuntu" : "Alpine") + " already installed — switched active distro");
+            return;
+        }
+
         File archiveFile = new File(terminalDir, isUbuntu ? "ubuntu-base.tar.gz" : "alpine-minirootfs.tar.gz");
 
         terminalDir.mkdirs();
-        rootfsDir.mkdirs();
+        stagingDir.mkdirs();
 
         String[] mirrors = isUbuntu ? UBUNTU_MIRRORS : ALPINE_MIRRORS;
         // Ubuntu uses arm64/amd64, not aarch64/x86_64, and lives flat in the release dir (no arch subdir)
@@ -537,21 +553,15 @@ public class GIATerminalPlugin extends Plugin {
             Log.i(TAG, "Rootfs downloaded: " + archiveFile.length() + " bytes");
 
             try {
-                extractAndVerify(archiveFile, rootfsDir, isUbuntu);
-                try {
-                    File osMarker = new File(terminalDir, "installed-os.txt");
-                    try (FileOutputStream fos = new FileOutputStream(osMarker)) {
-                        fos.write((isUbuntu ? "ubuntu" : "alpine").getBytes());
-                    }
-                } catch (Exception markerErr) {
-                    Log.w(TAG, "Failed to write installed-os marker (non-fatal): " + markerErr.getMessage());
-                }
+                if (stagingDir.exists()) GIATerminalService.deleteRecursive(stagingDir);
+                stagingDir.mkdirs();
+                extractAndVerify(archiveFile, stagingDir, isUbuntu);
+                GIATerminalService.replaceRootfs(stagingDir, rootfsDir, terminalDir, osId);
                 return; // success
             } catch (Exception e) {
                 lastError = e;
                 Log.w(TAG, "Extraction/verification failed for " + mirror + ": " + e.getMessage() + " — trying next mirror");
-                GIATerminalService.deleteRecursive(rootfsDir);
-                rootfsDir.mkdirs();
+                if (stagingDir.exists()) GIATerminalService.deleteRecursive(stagingDir);
                 archiveFile.delete();
             }
         }
@@ -844,7 +854,13 @@ public class GIATerminalPlugin extends Plugin {
     public void getSetupStatus(PluginCall call) {
         Context ctx = getContext();
         File terminalDir = new File(ctx.getFilesDir(), "terminal");
-        File rootfsDir = new File(terminalDir, "rootfs");
+        File rootfsDir;
+        try {
+            rootfsDir = GIATerminalService.resolveRootfsDir(terminalDir);
+        } catch (IOException e) {
+            call.reject("Could not resolve terminal installation: " + e.getMessage(), e);
+            return;
+        }
         File busybox = new File(rootfsDir, "bin/busybox");
         File sh = new File(rootfsDir, "bin/sh");
 
@@ -880,6 +896,8 @@ public class GIATerminalPlugin extends Plugin {
         result.put("hasBusybox", busybox.exists());
         result.put("hasShell", sh.exists());
         result.put("os", installedOs);
+        result.put("hasAlpine", GIATerminalService.hasInstalledDistro(terminalDir, "alpine"));
+        result.put("hasUbuntu", GIATerminalService.hasInstalledDistro(terminalDir, "ubuntu"));
         call.resolve(result);
     }
 

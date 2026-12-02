@@ -63,6 +63,27 @@ describe('SandboxSetupPanel tabs', () => {
     expect(screen.getByText(/Installed|Install Alpine|Install Ubuntu/)).toBeTruthy();
   });
 
+  it('switches to an already installed distro without forcing a reinstall', async () => {
+    const state = makeState({
+      setupStatus: {
+        installed: true,
+        rootfsPath: '/rootfs-alpine',
+        rootfsSizeBytes: 0,
+        hasBusybox: true,
+        hasShell: true,
+        os: 'alpine',
+        hasAlpine: true,
+        hasUbuntu: true,
+      },
+    });
+    await renderPanel(state);
+
+    fireEvent.click(screen.getByRole('button', { name: /Ubuntu ✓/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Switch to installed Ubuntu/i }));
+
+    await waitFor(() => expect(state.startSetup).toHaveBeenCalledWith('aarch64', 'ubuntu', false));
+  });
+
   it('opens the Files tab on click and renders the workspace folder grid', async () => {
     await renderPanel(makeState());
     fireEvent.click(screen.getByText('Files'));

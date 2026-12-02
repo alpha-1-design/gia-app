@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { logger } from '../utils/logger';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, X, Trash2, Upload, FileText,
@@ -725,7 +726,7 @@ const AgentChatView: React.FC<{
           ragResults = await searchAgentRAG(agent.id, text, 8);
           sources = ragResults.map(r => ({ fileName: r.title, score: r.score, excerpt: r.text.slice(0, 200) }));
         } catch (ragErr) {
-          console.warn('[AgentChat] RAG search failed, continuing without context:', ragErr);
+          logger.warn('[AgentChat] RAG search failed, continuing without context:', ragErr);
         }
       }
 
@@ -1020,7 +1021,7 @@ const CreateAgentModal: React.FC<{
               setUploadProgress(Math.min(startPct + frac * (endPct - startPct), endPct));
             });
             setUploadProgress(endPct);
-          } catch (e) { console.error('Upload failed:', file.name, e); }
+          } catch (e) { logger.error('Upload failed:', file.name, e); }
         }
         setUploadProgress(100);
         setUploadComplete(true);
@@ -1045,7 +1046,7 @@ const CreateAgentModal: React.FC<{
               setUploadProgress(Math.min(startPct + frac * (endPct - startPct), endPct));
             });
             setUploadProgress(endPct);
-          } catch (e) { console.error('Upload failed:', file.name, e); }
+          } catch (e) { logger.error('Upload failed:', file.name, e); }
         }
         setUploadProgress(100);
         setUploadComplete(true);
@@ -1053,7 +1054,7 @@ const CreateAgentModal: React.FC<{
         onSave(agent.id);
       }
     } catch (e) {
-      console.error('[CreateAgentModal] Save failed:', e);
+      logger.error('[CreateAgentModal] Save failed:', e);
     } finally {
       setUploading(false);
     }

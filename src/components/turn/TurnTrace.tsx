@@ -38,6 +38,8 @@ interface TurnTraceProps {
   durationMs?: number;
   phase?: string;
   plan?: string;
+  /** Tool the runner is executing right now (live, not message-level). */
+  liveTool?: string | null;
 }
 
 export const TurnTrace: React.FC<TurnTraceProps> = ({
@@ -48,6 +50,7 @@ export const TurnTrace: React.FC<TurnTraceProps> = ({
   durationMs = 0,
   phase = '',
   plan = '',
+  liveTool = null,
 }) => {
   const [expanded, setExpanded] = useState(isLive);
   const [showThinking, setShowThinking] = useState(false);
@@ -83,9 +86,11 @@ export const TurnTrace: React.FC<TurnTraceProps> = ({
   const duration = formatJobDuration(elapsed);
   const completedLabel = groups.length > 0 || duration ? 'Worked' : 'Thoughts';
 
-  const liveLabel = running
-    ? (TOOL_META[running.toolName]?.label ?? running.verb)
-    : (PHASE_LABEL[phase] ?? 'Thinking');
+  // The live tool label comes straight from the tool runner, so it flips at the
+  // same moment the activity panel does (ISSUES.md #10). Falls back to the
+  // grouped trace, then the message-level phase.
+  const liveLabel = liveTool
+    ?? (running ? (TOOL_META[running.toolName]?.label ?? running.verb) : (PHASE_LABEL[phase] ?? 'Thinking'));
   const orbState: OrbState = PHASE_ORB[phase] ?? 'working';
   const prefersLight = appTheme === 'system'
     && typeof window !== 'undefined'

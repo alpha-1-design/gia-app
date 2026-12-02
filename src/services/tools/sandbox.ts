@@ -1,5 +1,6 @@
 import SandboxService from '../SandboxService';
 import terminalService from '../TerminalService';
+import { logger } from '../../utils/logger';
 import CapabilityService from '../CapabilityService';
 import CapabilityPolicyService from '../CapabilityPolicyService';
 import { useGiaStore } from '../../store/useGiaStore';
@@ -87,7 +88,7 @@ const sandboxInstall: Tool = {
         }
         CapabilityService.invalidate();
         CapabilityService.rescanAndBroadcast()
-          .catch((e) => { console.warn('[sandbox_install] rescan after install failed:', e); });
+          .catch((e) => { logger.warn('[sandbox_install] rescan after install failed:', e); });
         const note = autoApproved
           ? ' (auto-approved by policy — no user prompt needed)'
           : ' (install was confirmed with the user before running)';
@@ -109,7 +110,7 @@ const sandboxInstall: Tool = {
       }
       CapabilityService.invalidate();
       CapabilityService.rescanAndBroadcast()
-        .catch((e) => { console.warn('[sandbox_install] rescan after install failed:', e); });
+        .catch((e) => { logger.warn('[sandbox_install] rescan after install failed:', e); });
       const note = autoApproved
         ? ' (auto-approved by policy — no user prompt needed)'
         : ' (install was confirmed with the user before running)';

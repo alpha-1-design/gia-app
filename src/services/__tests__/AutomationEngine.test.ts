@@ -84,7 +84,7 @@ describe('AutomationEngine scheduling', () => {
     storeRules = [];
     storeListeners.clear();
     handlerCalls = 0;
-    handler = vi.fn(async (_params: Record<string, string>) => {
+    handler = vi.fn(async () => {
       handlerCalls += 1;
     });
     engine = new AutomationEngine();

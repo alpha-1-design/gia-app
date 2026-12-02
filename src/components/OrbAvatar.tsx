@@ -1,4 +1,5 @@
 import React from 'react';
+import { logger } from '../utils/logger';
 import { resolveAgentColor } from '../utils/agentIcons';
 
 interface OrbAvatarProps {
@@ -57,7 +58,7 @@ const OrbAvatar: React.FC<OrbAvatarProps> = ({
   if (!HEX_RE.test(color)) {
     resolved = resolveAgentColor(color);
     if (import.meta.env.DEV && resolved === '#a855f7' && color !== 'Bot') {
-      console.warn(`[OrbAvatar] unknown color/icon "${color}" — falling back to default violet`);
+      logger.warn(`[OrbAvatar] unknown color/icon "${color}" — falling back to default violet`);
     }
   }
 

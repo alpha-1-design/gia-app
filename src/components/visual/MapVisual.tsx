@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { logger } from '../../utils/logger';
 import { VisualHeader } from './common';
 import { useCopy } from './useCopy';
 
@@ -105,7 +106,7 @@ export const MapVisual: React.FC<{ data: Record<string, unknown> }> = ({ data })
           }, 150);
         });
       } catch (err) {
-        console.error('[MapVisual] Failed to init map:', err);
+        logger.error('[MapVisual] Failed to init map:', err);
         setMapError('Failed to load map. Check your internet connection.');
         setLoading(false);
       }

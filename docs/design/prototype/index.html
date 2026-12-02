@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GIA Library — UI prototype</title>
+  <link rel="stylesheet" href="../tokens.css">
+  <link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="i-notes" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.2.6.75 1 1.55 1H21a2 2 0 1 1 0 4h-.09c-.8 0-1.35.4-1.51 1Z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8v16Z" fill="currentColor" stroke="none"/><path d="M5 5v14"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8V4Z" fill="currentColor" stroke="none"/><path d="M19 5v14"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="6" rx="2"/><rect x="3" y="13" width="18" height="6" rx="2"/><path d="M7 8h.01M7 16h.01"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5L5 20"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9Z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M5 13v7h14v-7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></symbol>
+</svg>
+
+<div class="stage">
+  <div class="stage-bar">
+    <div class="stage-brand"><span class="dot"></span> GIA Library <em>— UI prototype</em></div>
+    <div class="stage-actions">
+      <a class="stage-link" href="../README.md">Design notes</a>
+      <div class="seg" role="group" aria-label="Preview size">
+        <button class="seg-btn" data-device="desktop" aria-pressed="true">Desktop</button>
+        <button class="seg-btn" data-device="phone" aria-pressed="false">Phone</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame" id="frame">
+    <div class="app" id="app" data-section="home" data-mode="work">
+      <aside class="rail">
+        <div class="brand">
+          <div class="brand-mark">G</div>
+          <div class="brand-text">Library<span>local-first</span></div>
+        </div>
+        <div class="rail-label">Workspace</div>
+        <button class="nav-item" data-nav="home"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+        <button class="nav-item" data-nav="notes"><svg class="ic"><use href="#i-notes"/></svg>Notes<span class="badge" id="railNoteCount">6</span></button>
+        <button class="nav-item" data-nav="files"><svg class="ic"><use href="#i-folder"/></svg>Files<span class="badge">14</span></button>
+        <div class="rail-label">Media</div>
+        <button class="nav-item" data-nav="music"><svg class="ic"><use href="#i-music"/></svg>Music</button>
+        <button class="nav-item" data-nav="movies"><svg class="ic"><use href="#i-film"/></svg>Movies</button>
+        <div class="rail-spacer"></div>
+        <div class="rail-card">
+          <div class="rc-head"><svg class="ic"><use href="#i-drive"/></svg>Local storage</div>
+          <p>62.4 GB of 128 GB</p>
+          <div class="meter"><i class="used" style="width:39%"></i><i class="media" style="width:10%"></i></div>
+          <small>Notes 12 MB · Media 49 GB</small>
+        </div>
+        <button class="nav-item" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg>Settings</button>
+        <div class="rail-foot">
+          <div class="avatar">A</div>
+          <div class="who"><strong>Alex</strong><span>On this device</span></div>
+        </div>
+      </aside>
+
+      <div class="main">
+        <div class="statusbar">
+          <span id="clock">9:41</span>
+          <span class="sb-icons"><i></i><i></i><i></i></span>
+        </div>
+        <header class="topbar">
+          <div class="crumbs"><span class="crumb-root">Library</span><span class="sep">/</span><strong id="crumbCurrent">Home</strong></div>
+          <div class="topbar-actions">
+            <button class="search-trigger" id="searchTrigger">
+              <svg class="ic"><use href="#i-search"/></svg><span>Search everything</span><kbd>⌘K</kbd>
+            </button>
+            <button class="avatar" aria-label="Profile">A</button>
+          </div>
+        </header>
+
+        <main class="view" id="view">
+          <!-- HOME -->
+          <section class="section active" id="section-home" data-section="home">
+            <div class="page-head">
+              <p class="eyebrow" id="todayLabel">Thursday · 13 November</p>
+              <h1>Good evening, Alex</h1>
+              <p class="sub">Everything local. Everything yours.</p>
+            </div>
+            <div class="continue-row" id="continueRow"></div>
+            <div class="home-grid">
+              <div>
+                <div class="section-head"><h2>Pinned notes</h2><button class="link" data-go="notes">All notes</button></div>
+                <div class="pin-grid" id="pinGrid"></div>
+                <div class="section-head"><h2>Recent files</h2><button class="link" data-go="files">Browse files</button></div>
+                <div class="file-rows" id="recentFiles"></div>
+              </div>
+              <aside class="home-side">
+                <h2>Quick actions</h2>
+                <div class="quick-actions">
+                  <button class="qa" data-action="new-note"><svg class="ic"><use href="#i-notes"/></svg>New note</button>
+                  <button class="qa" data-action="import"><svg class="ic"><use href="#i-upload"/></svg>Import files</button>
+                  <button class="qa" data-action="search"><svg class="ic"><use href="#i-search"/></svg>Search everything</button>
+                </div>
+                <div class="storage">
+                  <h3>Device storage</h3>
+                  <p>62.4 GB used of 128 GB</p>
+                  <div class="meter"><i class="used" style="width:39%"></i><i class="media" style="width:10%"></i></div>
+                  <div class="legend">
+                    <span><b style="background:var(--accent)"></b>Documents</span>
+                    <span><b style="background:#22d3ee"></b>Media</span>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- NOTES -->
+          <section class="section" id="section-notes" data-section="notes">
+            <div class="page-head">
+              <p class="eyebrow">Write</p>
+              <h1>Notes</h1>
+              <p class="sub">Plain text, close at hand. Stored on this device.</p>
+            </div>
+            <div class="notes-layout" id="notesLayout">
+              <div class="notes-list">
+                <div class="notes-list-head">
+                  <h2>All notes <span class="count" id="noteCount">6</span></h2>
+                  <button class="icon-btn" id="newNote" aria-label="New note"><svg class="ic"><use href="#i-plus"/></svg></button>
+                </div>
+                <label class="note-search">
+                  <svg class="ic"><use href="#i-search"/></svg>
+                  <input id="noteSearch" type="search" placeholder="Search notes" aria-label="Search notes">
+                </label>
+                <div class="note-items" id="noteList"></div>
+              </div>
+              <div class="notes-editor">
+                <button class="icon-btn mobile-only" id="notesBack" aria-label="Back to notes" style="margin-bottom:10px"><svg class="ic"><use href="#i-arrow-left"/></svg></button>
+                <div class="editor-top">
+                  <input class="editor-title" id="noteTitle" aria-label="Note title">
+                  <button class="icon-btn" id="pinNote" aria-label="Pin note"><svg class="ic"><use href="#i-pin"/></svg></button>
+                  <button class="icon-btn" aria-label="More"><svg class="ic"><use href="#i-more"/></svg></button>
+                </div>
+                <div class="editor-meta" id="noteMeta"></div>
+                <div class="editor-toolbar" role="toolbar" aria-label="Formatting">
+                  <button class="tool" data-cmd="bold" aria-label="Bold"><strong>B</strong></button>
+                  <button class="tool" data-cmd="italic" aria-label="Italic"><em>I</em></button>
+                  <button class="tool" data-cmd="formatBlock" data-value="h2" aria-label="Heading">H</button>
+                  <button class="tool" data-cmd="insertUnorderedList" aria-label="Bullet list"><svg class="ic"><use href="#i-list"/></svg></button>
+                  <button class="tool" data-cmd="formatBlock" data-value="blockquote" aria-label="Quote">“</button>
+                  <button class="tool" data-cmd="undo" aria-label="Undo">↺</button>
+                </div>
+                <div class="editor-body" id="noteBody" contenteditable="true" spellcheck="false"></div>
+                <div class="editor-footer">
+                  <span class="attach" id="noteTags"></span>
+                  <span class="words" id="noteWords">0 words</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- FILES -->
+          <section class="section" id="section-files" data-section="files">
+            <div class="page-head">
+              <p class="eyebrow">Keep</p>
+              <h1>Files</h1>
+              <p class="sub">Music, movies, documents and photos in one local library.</p>
+            </div>
+            <div class="files-layout">
+              <div>
+                <div class="files-toolbar">
+                  <div class="crumbs2"><span>Home</span><svg class="ic"><use href="#i-chevron-right"/></svg><strong>All files</strong></div>
+                  <span class="spacer"></span>
+                  <div class="seg2" role="group" aria-label="View">
+                    <button data-view="grid" aria-pressed="true" aria-label="Grid view"><svg class="ic"><use href="#i-grid"/></svg></button>
+                    <button data-view="list" aria-pressed="false" aria-label="List view"><svg class="ic"><use href="#i-list"/></svg></button>
+                  </div>
+                  <button class="btn btn-accent" id="uploadBtn"><svg class="ic"><use href="#i-upload"/></svg>Upload</button>
+                  <input id="fileInput" type="file" multiple hidden>
+                </div>
+                <div class="chips" id="fileFilters">
+                  <button class="chip" data-filter="all" aria-pressed="true">All</button>
+                  <button class="chip" data-filter="audio" aria-pressed="false">Audio</button>
+                  <button class="chip" data-filter="video" aria-pressed="false">Video</button>
+                  <button class="chip" data-filter="doc" aria-pressed="false">Documents</button>
+                  <button class="chip" data-filter="image" aria-pressed="false">Images</button>
+                </div>
+                <div class="folders" id="folderRow"></div>
+                <div class="file-grid" id="fileGrid"></div>
+              </div>
+              <aside class="inspector" id="inspector" aria-label="File details">
+                <button class="icon-btn close-inspector" id="inspectorClose" aria-label="Close details"><svg class="ic"><use href="#i-x"/></svg></button>
+                <div id="inspectorBody"></div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- MUSIC -->
+          <section class="section" id="section-music" data-section="music">
+            <div class="music-home" id="musicHome">
+              <div class="hero">
+                <div class="hero-art art-2" aria-hidden="true"></div>
+                <div class="hero-content">
+                  <span class="hero-tag">Recently played</span>
+                  <h1>Discovery</h1>
+                  <p>Daft Punk · 2001 · 14 tracks</p>
+                  <button class="btn btn-accent" id="musicHeroPlay"><svg class="ic"><use href="#i-play"/></svg>Play album</button>
+                </div>
+              </div>
+              <div class="section-head"><h2>Albums</h2><span class="link">6 albums</span></div>
+              <div class="album-grid" id="albumGrid"></div>
+              <div class="section-head"><h2>Playlists</h2><span class="link">Local</span></div>
+              <div class="playlist-row" id="playlistRow"></div>
+            </div>
+            <div class="album-detail" id="albumDetail"></div>
+          </section>
+
+          <!-- MOVIES -->
+          <section class="section" id="section-movies" data-section="movies">
+            <div class="hero movie-hero">
+              <div class="hero-art art-6" aria-hidden="true"></div>
+              <div class="hero-content">
+                <span class="hero-tag">Featured tonight</span>
+                <h1>Dune: Part Two</h1>
+                <p>2024 · Sci-Fi, Adventure · 2h 46m</p>
+                <button class="btn btn-accent" id="movieHeroPlay"><svg class="ic"><use href="#i-play"/></svg>Resume</button>
+                <button class="btn btn-ghost" id="movieHeroDetails" style="margin-left:8px;color:#fff;border-color:rgba(255,255,255,.35)">Details</button>
+                <div class="genre-row"><span class="genre">Sci-Fi</span><span class="genre">Adventure</span><span class="genre">Drama</span></div>
+              </div>
+            </div>
+            <div class="section-head"><h2>Your library</h2><span class="link">6 movies</span></div>
+            <div class="movie-grid" id="movieGrid"></div>
+          </section>
+        </main>
+
+        <div class="dock" id="dock" hidden>
+          <div class="dock-art" id="dockArt"></div>
+          <div class="dock-meta"><strong id="dockTitle">—</strong><span id="dockSub">—</span></div>
+          <div class="dock-controls">
+            <button class="icon-btn" id="dockPrev" aria-label="Previous"><svg class="ic"><use href="#i-prev"/></svg></button>
+            <button class="play" id="dockPlay" aria-label="Play"><svg class="ic"><use href="#i-play"/></svg></button>
+            <button class="icon-btn" id="dockNext" aria-label="Next"><svg class="ic"><use href="#i-next"/></svg></button>
+          </div>
+          <div class="dock-progress">
+            <span id="dockElapsed">0:00</span>
+            <div class="bar" id="dockBar"><i id="dockFill" style="width:0%"></i></div>
+            <span id="dockDuration">0:00</span>
+          </div>
+          <button class="icon-btn" aria-label="Volume"><svg class="ic"><use href="#i-volume"/></svg></button>
+          <button class="icon-btn" id="dockExpand" aria-label="Expand player"><svg class="ic"><use href="#i-expand"/></svg></button>
+        </div>
+
+        <nav class="tabbar" aria-label="Primary">
+          <button data-nav="home"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+          <button data-nav="notes"><svg class="ic"><use href="#i-notes"/></svg>Notes</button>
+          <button data-nav="files"><svg class="ic"><use href="#i-folder"/></svg>Files</button>
+          <button data-nav="music"><svg class="ic"><use href="#i-music"/></svg>Music</button>
+          <button data-nav="movies"><svg class="ic"><use href="#i-film"/></svg>Movies</button>
+        </nav>
+      </div>
+
+      <!-- overlays -->
+      <div class="scrim" id="scrim" hidden></div>
+
+      <div class="search" id="search" role="dialog" aria-modal="true" aria-label="Search" hidden>
+        <div class="search-panel">
+          <div class="search-box">
+            <svg class="ic"><use href="#i-search"/></svg>
+            <input id="searchInput" placeholder="Search notes, files, music, movies…" autocomplete="off">
+            <kbd>esc</kbd>
+          </div>
+          <div class="search-results" id="searchResults"></div>
+        </div>
+      </div>
+
+      <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Movie details">
+        <button class="icon-btn sheet-close" id="sheetClose" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+        <div class="sheet-art" id="sheetArt"></div>
+        <h2 id="sheetTitle"></h2>
+        <p class="sheet-meta" id="sheetMeta"></p>
+        <div class="genre-row" id="sheetGenres"></div>
+        <p class="sheet-desc" id="sheetDesc"></p>
+        <div class="sheet-actions">
+          <button class="btn btn-accent" id="sheetPlay"><svg class="ic"><use href="#i-play"/></svg>Play movie</button>
+          <button class="btn" aria-label="Add to favorites"><svg class="ic"><use href="#i-heart"/></svg></button>
+        </div>
+      </aside>
+
+      <div class="nowplaying" id="nowplaying" hidden>
+        <div class="np-head">
+          <button class="icon-btn" id="npClose" aria-label="Collapse player"><svg class="ic"><use href="#i-chevron-down"/></svg></button>
+          <span>Now playing</span>
+          <button class="icon-btn" aria-label="More"><svg class="ic"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="np-art" id="npArt"></div>
+        <h2 class="np-title" id="npTitle"></h2>
+        <p class="np-artist" id="npArtist"></p>
+        <div class="np-bar" id="npBar"><i id="npFill" style="width:0%"></i></div>
+        <div class="np-times"><span id="npElapsed">0:00</span><span id="npDuration">0:00</span></div>
+        <div class="np-controls">
+          <button class="icon-btn" id="npPrev" aria-label="Previous"><svg class="ic"><use href="#i-prev"/></svg></button>
+          <button class="play" id="npPlay" aria-label="Play"><svg class="ic"><use href="#i-play"/></svg></button>
+          <button class="icon-btn" id="npNext" aria-label="Next"><svg class="ic"><use href="#i-next"/></svg></button>
+        </div>
+        <div class="np-queue">
+          <h3>Up next</h3>
+          <div id="npQueue"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

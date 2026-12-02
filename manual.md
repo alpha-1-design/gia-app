@@ -389,7 +389,7 @@ Enable **Hands-off Mode** in Settings for fully autonomous operation:
 
 ## 🐚 Terminal Environment
 
-GIA includes a native **proot + Alpine Linux** terminal environment on Android:
+GIA includes a native **proot Linux** terminal environment on Android, with Alpine and Ubuntu installs kept in separate directories. Switching between installed distributions preserves each one's packages and workspace files; reinstalling a selected distribution replaces only that distribution.
 
 - **Full shell access**: Execute any shell command (bash, sh, etc.) inside a lightweight Alpine Linux container
 - **Persistence**: Sessions can be kept alive across multiple tool calls — use `persist: true` to maintain state
@@ -957,7 +957,7 @@ Configure provider API keys in Settings → Engine Room:
 - **OpenRouter** — 100+ models (DeepSeek, Llama, Gemma, etc.)
 - **OpenCode** — Specialized coding provider
 - **NVIDIA NIM** — NVIDIA's hosted inference (Llama, Mistral, Nemotron, etc.)
-- **Ollama (Local)** — Run models locally via Ollama
+- **Ollama** — Use local or remote Ollama endpoints. In Engine Room, set `url ol <base-url>/v1` and save an endpoint key with `connect ol <key>`. Do not expose an unauthenticated Ollama server directly.
 - **LM Studio (Local)** — Run models locally via LM Studio
 
 GIA automatically:
