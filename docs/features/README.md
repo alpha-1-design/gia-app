@@ -2,7 +2,6 @@
 
 Read about one part of GIA at a time:
 
-- [Chat, templates, and agents](./chat-and-agents.md)
 - [Providers and collaboration](./providers-and-collaboration.md)
 - [Nexus and MCP](./nexus-and-mcp.md)
 - [Documents and workspace](./documents-and-workspace.md)

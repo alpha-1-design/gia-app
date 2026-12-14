@@ -9,7 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
@@ -68,6 +70,71 @@ public class GIATerminalService extends Service {
     private static final CountDownLatch extractionLatch = new CountDownLatch(1);
     private static volatile boolean extractionFailed = false;
 
+    /**
+     * issue #19: the terminal service was started on every launch and only
+     * ever called stopSelf() on error paths, so its foreground notification and
+     * process stayed alive all day. Stop it after a quiet period instead; the
+     * next command restarts it through GIATerminalPlugin.
+     */
+    private static final long IDLE_STOP_MS = 5 * 60 * 1000L;
+    private static final Object IDLE_LOCK = new Object();
+    private static Handler idleHandler;
+    private static volatile GIATerminalService runningInstance;
+    private static final Runnable IDLE_STOP = new Runnable() {
+        @Override
+        public void run() {
+            // A finished session can linger in the map: spawn() only reaps it
+            // on the next readOutput(), which never comes if the app was
+            // backgrounded. Reap dead sessions before deciding, so one stale
+            // entry cannot keep the foreground service alive forever.
+            reapFinishedSessions();
+            if (!sessions.isEmpty()) return;
+            GIATerminalService service = runningInstance;
+            if (service != null) {
+                Log.i(TAG, "Terminal service idle for 5 minutes — stopping");
+                service.stopSelf();
+            }
+        }
+    };
+
+    /** Remove sessions whose process has exited; they can no longer be used. */
+    private static void reapFinishedSessions() {
+        for (Map.Entry<String, TerminalSession> entry : sessions.entrySet()) {
+            TerminalSession session = entry.getValue();
+            if (session != null && !session.isRunning()) {
+                sessions.remove(entry.getKey(), session);
+                session.cleanup();
+            }
+        }
+    }
+
+    private static Handler idleHandler() {
+        synchronized (IDLE_LOCK) {
+            if (idleHandler == null) idleHandler = new Handler(Looper.getMainLooper());
+            return idleHandler;
+        }
+    }
+
+    /** Cancel the idle shutdown while work is running. */
+    static void noteTerminalActivity() {
+        idleHandler().removeCallbacks(IDLE_STOP);
+    }
+
+    /** Arm the idle timer without touching the session map. */
+    private static void armIdleStop() {
+        Handler handler = idleHandler();
+        handler.removeCallbacks(IDLE_STOP);
+        handler.postDelayed(IDLE_STOP, IDLE_STOP_MS);
+    }
+
+    /** Schedule (or re-arm) the idle shutdown when no sessions are active. */
+    static void scheduleIdleStopIfIdle() {
+        Handler handler = idleHandler();
+        handler.removeCallbacks(IDLE_STOP);
+        reapFinishedSessions();
+        if (sessions.isEmpty()) handler.postDelayed(IDLE_STOP, IDLE_STOP_MS);
+    }
+
     // -------------------------------------------------------------------------
     // Inner class representing a single terminal session
     // -------------------------------------------------------------------------
@@ -106,32 +173,6 @@ public class GIATerminalService extends Service {
                         synchronized (outputBuffer) {
                             outputBuffer.append(new String(buf, 0, n));
                         }
-
-                        static synchronized void replaceRootfs(File stagingDir, File rootfsDir, File terminalDir, String osId) throws IOException {
-                            File backup = new File(rootfsDir.getParentFile(), rootfsDir.getName() + ".previous");
-                            restoreRootfsBackup(terminalDir, rootfsDir.getName());
-                            if (backup.exists()) deleteRecursive(backup);
-                            boolean hadExisting = rootfsDir.exists();
-                            if (hadExisting && !rootfsDir.renameTo(backup)) {
-                                throw new IOException("Could not preserve the existing rootfs before replacing it");
-                            }
-                            if (!stagingDir.renameTo(rootfsDir)) {
-                                if (hadExisting && !backup.renameTo(rootfsDir)) {
-                                    throw new IOException("Rootfs update failed and the previous rootfs could not be restored");
-                                }
-                                throw new IOException("Could not activate the verified rootfs");
-                            }
-                            try {
-                                writeInstalledOsMarker(terminalDir, osId);
-                            } catch (IOException e) {
-                                deleteRecursive(rootfsDir);
-                                if (hadExisting && !backup.renameTo(rootfsDir)) {
-                                    throw new IOException("Distro activation failed and the previous rootfs could not be restored", e);
-                                }
-                                throw e;
-                            }
-                            if (backup.exists()) deleteRecursive(backup);
-                        }
                     }
                 } catch (IOException ignored) {
                 } finally {
@@ -139,6 +180,13 @@ public class GIATerminalService extends Service {
                         done = true;
                         notifyAll();
                     }
+                    // issue #19: starting a session cancels the idle timer via
+                    // noteTerminalActivity(). If the command finishes on its
+                    // own and the app is backgrounded, nobody calls readOutput
+                    // or killSession to re-arm it, and the foreground service
+                    // stays up forever. Re-arm here. Use the arm-only variant:
+                    // reaping now would drop output a caller has not read yet.
+                    armIdleStop();
                 }
             }, "term-stdout-" + id.substring(0, 8));
             readerThread.setDaemon(true);
@@ -218,6 +266,7 @@ public class GIATerminalService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        runningInstance = this;
         createNotificationChannel();
         try {
             startForeground(NOTIFICATION_ID, buildNotification(0));
@@ -265,11 +314,19 @@ public class GIATerminalService extends Service {
             return START_NOT_STICKY;
         }
 
+        if (sessions.isEmpty()) {
+            scheduleIdleStopIfIdle();
+        } else {
+            noteTerminalActivity();
+        }
+
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        runningInstance = null;
+        idleHandler().removeCallbacks(IDLE_STOP);
         // Kill all active sessions
         for (Map.Entry<String, TerminalSession> entry : sessions.entrySet()) {
             try {
@@ -493,6 +550,37 @@ public class GIATerminalService extends Service {
         if (!rootfs.exists() && backup.exists() && !backup.renameTo(rootfs)) {
             throw new IOException("Could not restore the previous " + rootfsName + " after an interrupted update");
         }
+    }
+
+    /**
+     * Swap a freshly extracted, verified rootfs into place without destroying
+     * the install it replaces: the old tree is renamed aside first and put
+     * back if activation fails.
+     */
+    static synchronized void replaceRootfs(File stagingDir, File rootfsDir, File terminalDir, String osId) throws IOException {
+        File backup = new File(terminalDir, rootfsDir.getName() + ".previous");
+        restoreRootfsBackup(terminalDir, rootfsDir.getName());
+        if (backup.exists()) deleteRecursive(backup);
+        boolean hadExisting = rootfsDir.exists();
+        if (hadExisting && !rootfsDir.renameTo(backup)) {
+            throw new IOException("Could not preserve the existing rootfs before replacing it");
+        }
+        if (!stagingDir.renameTo(rootfsDir)) {
+            if (hadExisting && !backup.renameTo(rootfsDir)) {
+                throw new IOException("Rootfs update failed and the previous rootfs could not be restored");
+            }
+            throw new IOException("Could not activate the verified rootfs");
+        }
+        try {
+            writeInstalledOsMarker(terminalDir, osId);
+        } catch (IOException e) {
+            deleteRecursive(rootfsDir);
+            if (hadExisting && !backup.renameTo(rootfsDir)) {
+                throw new IOException("Distro activation failed and the previous rootfs could not be restored", e);
+            }
+            throw e;
+        }
+        if (backup.exists()) deleteRecursive(backup);
     }
 
     static File resolveRootfsDir(Context context) throws IOException {
@@ -1007,6 +1095,7 @@ public class GIATerminalService extends Service {
                 process.getInputStream());
 
         sessions.put(sessionId, session);
+        noteTerminalActivity();
         return session;
     }
 
@@ -1030,6 +1119,7 @@ public class GIATerminalService extends Service {
         if (session != null) {
             session.cleanup();
         }
+        scheduleIdleStopIfIdle();
     }
 
     /**

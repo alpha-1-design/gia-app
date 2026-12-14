@@ -37,7 +37,7 @@ interface Projected {
 
 const SPHERE_R = 220;
 
-// Level-of-detail thresholds (ISSUES.md #11). A radial-gradient glow per node
+// Level-of-detail thresholds (issue #11). A radial-gradient glow per node
 // at 60fps is what made a full graph feel slow, so past this many nodes only
 // the front-most ones get the full treatment; the rest are plain dots.
 const LOD_DETAIL_NODES = 220;

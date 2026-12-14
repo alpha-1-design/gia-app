@@ -9,6 +9,41 @@ const MAX_RELATIONSHIPS = 5000;
 const MAX_MENTIONS = 10000;
 
 /**
+ * issue #11: keep the graph useful when it hits MAX_ENTITIES. Dropping the
+ * oldest insertion throws away a heavily mentioned, well-connected entity as
+ * readily as a singleton that was seen once and never used again. Score by
+ * value instead and evict the least useful stale singletons first.
+ */
+export function pruneGraph(
+  entities: Entity[],
+  relationships: Relationship[],
+  mentions: Mention[],
+  limit: number,
+): Pick<KnowledgeGraphState, 'entities' | 'relationships' | 'mentions'> {
+  if (entities.length <= limit) return { entities, relationships, mentions };
+  const degree = new Map<string, number>();
+  for (const r of relationships) {
+    degree.set(r.sourceId, (degree.get(r.sourceId) || 0) + 1);
+    degree.set(r.targetId, (degree.get(r.targetId) || 0) + 1);
+  }
+  const now = Date.now();
+  const value = (e: Entity) =>
+    Math.min(e.mentionCount, 20)
+    + e.confidence * 2
+    + (degree.get(e.id) || 0) * 2
+    + (now - e.lastMentioned < 7 * 86400000 ? 5 : 0);
+  const kept = [...entities]
+    .sort((a, b) => value(b) - value(a) || b.lastMentioned - a.lastMentioned)
+    .slice(0, limit);
+  const keptIds = new Set(kept.map(e => e.id));
+  return {
+    entities: kept,
+    relationships: relationships.filter(r => keptIds.has(r.sourceId) && keptIds.has(r.targetId)),
+    mentions: mentions.filter(m => keptIds.has(m.entityId)),
+  };
+}
+
+/**
  * Normalize a name for fuzzy matching — lowercase, collapse punctuation and
  * whitespace so "OpenAI" == "Open AI" == "open-ai" when deduping entities.
  */
@@ -87,9 +122,7 @@ export const useKnowledgeGraphStore = create<KnowledgeGraphState>()(
           lastMentioned: Date.now(),
           mentionCount: 1,
         };
-        set((s) => ({
-          entities: [...s.entities, entity].slice(-MAX_ENTITIES),
-        }));
+        set((s) => pruneGraph([...s.entities, entity], s.relationships, s.mentions, MAX_ENTITIES));
         // Neural wiring: connect this entity to any already-known entity whose
         // name/alias appears in its name/aliases/description. This is what
         // makes the graph denser on its own — no manual linking needed.

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   MessageSquare, Search, Globe, Brain, Hand,
   FolderOpen, Download, Upload, Eraser, Terminal, Settings,
-  MessageCircle, PenLine, BarChart3, ClipboardList, Wifi, StickyNote, Hammer
+  MessageCircle, PenLine, BarChart3, ClipboardList, Wifi, StickyNote, Hammer, Sparkles
 } from 'lucide-react';
 import { useGiaStore, type Module } from '../store/useGiaStore';
 
@@ -43,6 +43,8 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, onNavi
 
   const actions: Action[] = [
     { id: 'new-chat', label: 'New Chat', description: 'Start a fresh conversation', icon: <MessageSquare {...iconStyle} />, category: 'Chat', execute: () => { useGiaStore.getState().createSession(); onClose(); } },
+    // issue #14: a quick action for the existing skill_create tool.
+    { id: 'skill-creator', label: 'Skill Creator', description: 'Ask GIA to create a custom skill from a description', icon: <Sparkles {...iconStyle} />, category: 'Tools', execute: () => { const s = useGiaStore.getState(); s.setModule('chat'); s.setPendingInput('Create a custom skill for: ', { autoSend: false }); onClose(); } },
     { id: 'module-chat', label: 'Switch to Chat', description: 'Go to Chat module', icon: <MessageCircle {...iconStyle} />, category: 'Navigation', execute: () => { useGiaStore.getState().setModule('chat'); onClose(); } },
     { id: 'module-build', label: 'Switch to Build', description: 'Go to Build module — scaffold apps with live preview', icon: <Hammer {...iconStyle} />, category: 'Navigation', execute: () => { useGiaStore.getState().setModule('build'); onClose(); } },
     { id: 'module-writer', label: 'Switch to Writer', description: 'Go to Writer module', icon: <PenLine {...iconStyle} />, category: 'Navigation', execute: () => { useGiaStore.getState().setModule('writer'); onClose(); } },

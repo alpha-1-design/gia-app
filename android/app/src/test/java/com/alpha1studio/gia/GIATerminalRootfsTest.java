@@ -21,18 +21,18 @@ public class GIATerminalRootfsTest {
             Files.createDirectories(legacy.resolve("bin"));
             Files.createDirectories(legacy.resolve("usr/bin"));
             Files.createDirectories(legacy.resolve("workspace/projects"));
-            Files.writeString(legacy.resolve("etc/alpine-release"), "3.21.0");
+            write(legacy.resolve("etc/alpine-release"), "3.21.0");
             Files.write(legacy.resolve("bin/busybox"), new byte[] { 1 });
             Files.write(legacy.resolve("bin/sh"), new byte[] { 1 });
             Files.write(legacy.resolve("usr/bin/env"), new byte[] { 1 });
-            Files.writeString(legacy.resolve("workspace/projects/keep.txt"), "preserve me");
+            write(legacy.resolve("workspace/projects/keep.txt"), "preserve me");
 
             File active = GIATerminalService.resolveRootfsDir(terminal.toFile());
 
             assertEquals(terminal.resolve("rootfs-alpine").toFile(), active);
             assertFalse(Files.exists(legacy));
-            assertEquals("preserve me", Files.readString(active.toPath().resolve("workspace/projects/keep.txt")));
-            assertEquals("alpine", Files.readString(terminal.resolve("installed-os.txt")));
+            assertEquals("preserve me", read(active.toPath().resolve("workspace/projects/keep.txt")));
+            assertEquals("alpine", read(terminal.resolve("installed-os.txt")));
         } finally {
             deleteTree(terminal);
         }
@@ -50,15 +50,15 @@ public class GIATerminalRootfsTest {
             Files.createDirectories(ubuntu.resolve("etc"));
             Files.createDirectories(ubuntu.resolve("bin"));
             Files.createDirectories(ubuntu.resolve("usr/bin"));
-            Files.writeString(alpine.resolve("etc/alpine-release"), "3.21.0");
-            Files.writeString(ubuntu.resolve("etc/os-release"), "ID=ubuntu\n");
-            Files.writeString(alpine.resolve("workspace.txt"), "alpine data");
-            Files.writeString(ubuntu.resolve("workspace.txt"), "ubuntu data");
+            write(alpine.resolve("etc/alpine-release"), "3.21.0");
+            write(ubuntu.resolve("etc/os-release"), "ID=ubuntu\n");
+            write(alpine.resolve("workspace.txt"), "alpine data");
+            write(ubuntu.resolve("workspace.txt"), "ubuntu data");
 
-            Files.writeString(terminal.resolve("installed-os.txt"), "ubuntu");
+            write(terminal.resolve("installed-os.txt"), "ubuntu");
             assertEquals(ubuntu.toFile(), GIATerminalService.resolveRootfsDir(terminal.toFile()));
 
-            Files.writeString(terminal.resolve("installed-os.txt"), "alpine");
+            write(terminal.resolve("installed-os.txt"), "alpine");
             assertEquals(alpine.toFile(), GIATerminalService.resolveRootfsDir(terminal.toFile()));
             assertTrue(Files.exists(alpine.resolve("workspace.txt")));
             assertTrue(Files.exists(ubuntu.resolve("workspace.txt")));
@@ -75,12 +75,12 @@ public class GIATerminalRootfsTest {
             Files.createDirectories(backup.resolve("etc"));
             Files.createDirectories(backup.resolve("bin"));
             Files.createDirectories(backup.resolve("usr/bin"));
-            Files.writeString(backup.resolve("etc/alpine-release"), "3.21.0");
+            write(backup.resolve("etc/alpine-release"), "3.21.0");
             Files.write(backup.resolve("bin/busybox"), new byte[] { 1 });
             Files.write(backup.resolve("bin/sh"), new byte[] { 1 });
             Files.write(backup.resolve("usr/bin/env"), new byte[] { 1 });
-            Files.writeString(backup.resolve("workspace.txt"), "survives recovery");
-            Files.writeString(terminal.resolve("installed-os.txt"), "alpine");
+            write(backup.resolve("workspace.txt"), "survives recovery");
+            write(terminal.resolve("installed-os.txt"), "alpine");
 
             File active = GIATerminalService.resolveRootfsDir(terminal.toFile());
 
@@ -98,7 +98,7 @@ public class GIATerminalRootfsTest {
         try {
             Path rootfs = terminal.resolve("rootfs-alpine");
             Files.createDirectories(rootfs);
-            Files.writeString(rootfs.resolve("workspace.txt"), "keep existing data");
+            write(rootfs.resolve("workspace.txt"), "keep existing data");
             Path missingStage = terminal.resolve("rootfs-alpine.installing");
 
             try {
@@ -110,7 +110,7 @@ public class GIATerminalRootfsTest {
             }
 
             assertTrue(Files.exists(rootfs.resolve("workspace.txt")));
-            assertEquals("keep existing data", Files.readString(rootfs.resolve("workspace.txt")));
+            assertEquals("keep existing data", read(rootfs.resolve("workspace.txt")));
             assertFalse(Files.exists(terminal.resolve("rootfs-alpine.previous")));
         } finally {
             deleteTree(terminal);
@@ -125,18 +125,29 @@ public class GIATerminalRootfsTest {
             Path staging = terminal.resolve("rootfs-ubuntu.installing");
             Files.createDirectories(rootfs);
             Files.createDirectories(staging);
-            Files.writeString(rootfs.resolve("old.txt"), "old");
-            Files.writeString(staging.resolve("new.txt"), "new");
+            write(rootfs.resolve("old.txt"), "old");
+            write(staging.resolve("new.txt"), "new");
 
             GIATerminalService.replaceRootfs(staging.toFile(), rootfs.toFile(), terminal.toFile(), "ubuntu");
 
             assertTrue(Files.exists(rootfs.resolve("new.txt")));
             assertFalse(Files.exists(rootfs.resolve("old.txt")));
             assertFalse(Files.exists(terminal.resolve("rootfs-ubuntu.previous")));
-            assertEquals("ubuntu", Files.readString(terminal.resolve("installed-os.txt")));
+            assertEquals("ubuntu", read(terminal.resolve("installed-os.txt")));
         } finally {
             deleteTree(terminal);
         }
+    }
+
+    // java.nio.file.Files#writeString/readString are Java 11+ and absent from
+    // the Android compile classpath, so unit tests must use the Java 8 API.
+    private static void write(Path path, String content) throws Exception {
+        Files.createDirectories(path.getParent());
+        Files.write(path, content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static String read(Path path) throws Exception {
+        return new String(Files.readAllBytes(path), java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private static void deleteTree(Path root) throws Exception {

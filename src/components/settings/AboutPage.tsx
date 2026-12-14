@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { BarChart3, Trash2, Smartphone, Globe, History, MessageSquare, Send, ExternalLink, ShieldCheck, Mic, ScanLine, Sparkles, Plus, ArrowUp } from 'lucide-react';
+import { BarChart3, Trash2, Smartphone, Globe, History, MessageSquare, Send, ExternalLink, ShieldCheck, Mic } from 'lucide-react';
 import { SubPageHeader } from './SubPageHeader';
 import { useGiaStore } from '../../store/useGiaStore';
 import { isNativePlatform } from '../../utils/helpers';
 import AnalyticsService from '../../services/AnalyticsService';
 import ConfirmDialog from '../ConfirmDialog';
 import ChangelogModal from '../ChangelogModal';
+import AboutPhoneDemo from './AboutPhoneDemo';
 
 const FEEDBACK_EMAIL = 'alphariansamuel@gmail.com';
 
@@ -151,94 +152,7 @@ export const AboutPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           >
             <div className="absolute -right-[3px] top-[104px] h-12 w-[3px] rounded-r-full" style={{ background: 'linear-gradient(#78758c,#272633)' }} />
             <div className="absolute -left-[3px] top-[92px] h-8 w-[3px] rounded-l-full" style={{ background: 'linear-gradient(#77748a,#272633)' }} />
-            <div className="relative min-h-[382px] overflow-hidden rounded-[30px] px-3.5 pb-3 pt-3" style={{ background: 'radial-gradient(ellipse at 65% 2%, rgba(124,58,237,0.16), transparent 42%), linear-gradient(180deg, #11121c, #090a10 72%)' }}>
-              <div className="absolute left-1/2 top-[7px] z-10 h-[17px] w-[68px] -translate-x-1/2 rounded-full border border-white/[0.04] bg-black" />
-              <div className="flex h-5 items-center justify-between px-1 text-[8px] font-semibold text-zinc-200">
-                <span>9:41</span>
-                <div className="flex items-center gap-1 text-zinc-300">
-                  <span className="text-[7px]">●●●</span><span>⌁</span><span className="h-2 w-3 rounded-[2px] border border-zinc-400 p-[1px]"><span className="block h-full w-2/3 rounded-[1px] bg-emerald-300" /></span>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between border-b border-white/[0.07] pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-violet-300/20 bg-gradient-to-br from-violet-400/20 to-indigo-500/10">
-                    <Sparkles size={15} className="text-violet-200" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-semibold tracking-wide text-zinc-100">GIA</p>
-                    <p className="text-[8px] text-zinc-500">Your AI workspace</p>
-                  </div>
-                </div>
-                <div aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-zinc-300">
-                  <Plus size={13} />
-                </div>
-              </div>
-
-              <div className="pt-4">
-                <p className="text-[8px] font-medium uppercase tracking-[0.18em] text-violet-300/80">Good morning</p>
-                <p className="mt-1 text-[15px] font-semibold tracking-tight text-white">What’s on your mind?</p>
-                <p className="mt-1 text-[9px] leading-relaxed text-zinc-500">Think it through, make a plan, or get something done.</p>
-              </div>
-
-              <div className="relative my-4 overflow-hidden rounded-2xl border border-violet-300/15 bg-gradient-to-br from-violet-500/[0.13] via-indigo-500/[0.07] to-cyan-400/[0.04] p-3">
-                <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full bg-violet-400/10 blur-2xl" />
-                <div className="relative flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-violet-200/25 bg-[radial-gradient(circle_at_35%_30%,#c4b5fd,#8b5cf6_55%,#312e81)] shadow-[0_0_22px_rgba(139,92,246,0.38)]">
-                    <Sparkles size={15} className="text-white" />
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-semibold text-violet-100">Here when you need me</p>
-                    <p className="mt-0.5 text-[8px] leading-relaxed text-zinc-400">Voice, vision, and your tools—on your terms.</p>
-                  </div>
-                </div>
-                <div className="relative mt-3 flex gap-1.5">
-                  {[
-                    { icon: Mic, label: 'Voice' },
-                    { icon: ScanLine, label: 'See' },
-                    { icon: MessageSquare, label: 'Chat' },
-                  ].map(({ icon: Icon, label }) => (
-                    <div key={label} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-white/[0.07] bg-black/20 py-1.5 text-[8px] text-zinc-300">
-                      <Icon size={10} className="text-violet-300" />{label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mb-2 flex items-center gap-1.5">
-                <span className="text-[8px] font-medium text-zinc-500">RECENT CONVERSATIONS</span>
-                <span className="h-px flex-1 bg-white/[0.07]" />
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
-                  <div className="h-6 w-1 rounded-full bg-violet-400/70" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[9px] font-medium text-zinc-200">Plan my week</p>
-                    <p className="mt-0.5 text-[8px] text-zinc-600">Continue this conversation</p>
-                  </div>
-                  <span className="text-[11px] text-zinc-600">›</span>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-2">
-                  <div className="h-6 w-1 rounded-full bg-cyan-300/60" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[9px] font-medium text-zinc-200">Study session</p>
-                    <p className="mt-0.5 text-[8px] text-zinc-600">Continue this conversation</p>
-                  </div>
-                  <span className="text-[11px] text-zinc-600">›</span>
-                </div>
-              </div>
-
-              <div className="absolute inset-x-3.5 bottom-3">
-                <div className="flex items-center gap-2 rounded-2xl border border-white/[0.09] bg-[#171821] px-2.5 py-2 shadow-lg">
-                  <Plus size={12} className="text-zinc-500" />
-                  <span className="flex-1 text-[9px] text-zinc-500">Message GIA…</span>
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-500 text-white">
-                    <ArrowUp size={12} />
-                  </div>
-                </div>
-                <div className="mx-auto mt-2 h-1 w-20 rounded-full bg-white/70" />
-              </div>
-            </div>
+            <AboutPhoneDemo />
           </div>
         </div>
 
@@ -254,7 +168,7 @@ export const AboutPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-center text-[9px]" style={{ color: 'var(--gia-muted-2)' }}>A concept preview of the GIA mobile experience.</p>
+        <p className="mt-3 text-center text-[9px]" style={{ color: 'var(--gia-muted-2)' }}>A short scripted demo of the GIA mobile experience — tap the dots to step through it.</p>
       </div>
 
       {/* Version + changelog */}

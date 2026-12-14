@@ -497,6 +497,15 @@ export function useChatState() {
     }
     if (result.action === 'clear') { setInput(''); return true; }
     if (result.action === 'show-skills') { setShowSkillPicker(true); setInput(''); return true; }
+    if (result.action === 'create-skill' && result.topic) {
+      // Hand the idea to the model as a normal message so it calls skill_create.
+      useGiaStore.getState().setPendingInput(
+        `Create a custom skill for: ${result.topic}. Use the skill_create tool to write a detailed skill playbook (scope, step-by-step workflow, quality checks, safety boundaries, and expected output format), then activate it.`,
+        { autoSend: true },
+      );
+      setInput('');
+      return true;
+    }
     setInput('');
     return true;
   }, [setInput, setShowSkillPicker]);

@@ -16,6 +16,7 @@ import { appMapDigest } from './AppMap';
 import SkillsMarketplace from './SkillsMarketplace';
 import { useAgentStore } from '../store/useAgentStore';
 import { buildToolReferenceTable } from './brain/toolReference';
+import { planDelegation } from './brain/delegationPlanner';
 
 let _cachedSystemContext = '';
 
@@ -45,6 +46,7 @@ function getContextBlobs(query?: string): { memory: string; neuraCtx: string } {
 }
 
 export const buildGiaSystem = (query?: string) => {
+  const delegationPlan = planDelegation(query);
     const { userProfile, activeSkillId, skills, customInstructions, pinnedMemories, handsOff, localTranslate, activeProjectPath } = useGiaStore.getState();
 const connectedSocials = socialManager.getPlatforms().filter(p => p.connected).map(p => `${p.name}${p.accountName ? ` (${p.accountName})` : ''}`);
 const connectedConnectors = connectorManager.getAll().filter(c => c.status === 'connected').map(c => `${c.name}`);
@@ -343,6 +345,7 @@ GIA, you have these core capabilities that you should proactively use:
 - **Messaging**: Send messages via configured social platforms.
 
 ## Nexus Sub-Agent System
+${delegationPlan ? `\n${delegationPlan.directive}\n` : ''}
 Nexus provides 20 built-in specialist personas plus locally saved user-created agents${useAgentStore.getState().agents.length
     ? ` (${useAgentStore.getState().agents.map(agent => agent.name).join(', ')})`
     : ''}. A \`sub_agent_call\` without an \`agent\` fans the task out to a panel of 4 specialists (8 in extended mode) and returns a single synthesis with an explicit verdict. Pass \`agent: "Name"\` to pin exactly one specialist; separate calls can run distinct workstreams concurrently.

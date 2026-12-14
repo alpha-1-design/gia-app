@@ -188,7 +188,7 @@ const MessageRow = memo<MessageRowProps>(({
   // updates don't re-render this row. `setProgress` bails out of the store
   // write when the value didn't change, so repeated identical ticks no longer
   // invalidate this selector — the fix for the in-message indicator lagging
-  // the protocol panel (ISSUES.md #10).
+  // the protocol panel (issue #10).
   const myProtocols = useProtocolStore(useShallow(s =>
     s.consoleProtocols.filter(p => p.messageId === msg.id)
   ));

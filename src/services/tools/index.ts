@@ -32,6 +32,7 @@ import { mediaAccessTools } from './mediaAccess';
 import { memoryTools } from './memory';
 import { messagingTools } from './messaging';
 import { networkTools } from './network';
+import { nativeCalendarTools } from './nativeCalendar';
 import { neuraTools } from './neura';
 import { noteTools } from './notes';
 import { notificationTools } from './notifications';
@@ -64,6 +65,7 @@ export function registerAllTools(): void {
     browserAutomationTools,
     buildTools,
     calendarTools,
+    nativeCalendarTools,
     cameraTools,
     capabilityTools,
     clipboardTools,

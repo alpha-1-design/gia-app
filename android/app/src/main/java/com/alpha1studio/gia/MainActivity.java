@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GIAScreenAgentPlugin.class);
         registerPlugin(GIASMSPlugin.class);
         registerPlugin(GIAAlarmPlugin.class);
+        registerPlugin(GIACalendarPlugin.class);
         registerPlugin(GIATerminalPlugin.class);
         registerPlugin(GIAMediaPlugin.class);
         registerPlugin(GIAUpdatePlugin.class);

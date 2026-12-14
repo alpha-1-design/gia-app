@@ -16,7 +16,7 @@ export const isPathSafe = (path: string): string | null => {
 // means "from the root of that sandbox", not an OS absolute path, so we
 // strip it rather than reject the call outright. The model has no way to
 // know the sandbox root ahead of time, so failing hard here just causes
-// it to retry blindly (see ISSUES.md #2).
+// it to retry blindly (see issue #2).
 export const normalizePath = (path: string): string => path.replace(/\\/g, '/').replace(/^\/+/, '');
 
 export const revokeAllBlobUrls = () => {

@@ -101,7 +101,7 @@ Vitest 4, `globals: true`, `jsdom`, `setupFiles: ./src/test/setup.ts` (mocks Ind
 
 - `docs/features/development.md` — architecture map + Android sync notes; `manual.md` — user-facing feature manual.
 - `DEVLOG.md` — chronological change log; recent work appends a dated entry.
-- `ISSUES.md` — running manual issue tracker (not synced with GitHub Issues); `issues.md` (lowercase) is a separate QA report.
+- `issues.md` — QA report; resolved-issue history lives in `DEVLOG.md`.
 - `.github/copilot-instructions.md` — overlapping agent instructions; this file supersedes where they conflict (its eager/lazy module list is stale).
 
 ## CI

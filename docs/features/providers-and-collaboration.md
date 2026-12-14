@@ -33,6 +33,6 @@ Collaboration requires working provider credentials and endpoints. It is not a
 guarantee of independent verification or factual consensus; review cited
 evidence and disagreements in the final response.
 
-See [Chat, templates, and agents](./chat-and-agents.md) for the live activity
+See the [GIA manual](../../manual.md) for the live activity
 display and [Privacy and platforms](./privacy-and-platforms.md) for local-data
 and network details.

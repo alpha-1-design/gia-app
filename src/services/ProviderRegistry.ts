@@ -28,22 +28,22 @@ interface StaticModelOption {
 
 const FALLBACK_PROVIDERS: ProviderDef[] = [
   // Primary / cloud providers
-  { id: 'openai',       label: 'OpenAI',        baseUrl: 'https://api.openai.com/v1',                 defaultModel: 'gpt-4o-mini',      needsApiKey: true,  listingType: 'openai',     aliases: ['oai'], apiKeyUrl: 'https://platform.openai.com/api-keys' },
-  { id: 'anthropic',    label: 'Anthropic',     baseUrl: 'https://api.anthropic.com/v1',               defaultModel: 'claude-sonnet-4-6', needsApiKey: true,  listingType: 'anthropic', aliases: ['ant', 'claude'], apiKeyUrl: 'https://console.anthropic.com/settings/keys' },
-  { id: 'gemini',       label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com',  defaultModel: 'gemini-2.5-flash', needsApiKey: true,  listingType: 'gemini',    aliases: ['gmi', 'google'], apiKeyUrl: 'https://aistudio.google.com/app/apikey' },
+  { id: 'openai',       label: 'OpenAI',        baseUrl: 'https://api.openai.com/v1',                 defaultModel: 'gpt-6.2-sol',      needsApiKey: true,  listingType: 'openai',     aliases: ['oai'], apiKeyUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'anthropic',    label: 'Anthropic',     baseUrl: 'https://api.anthropic.com/v1',               defaultModel: 'claude-sonnet-5-5', needsApiKey: true,  listingType: 'anthropic', aliases: ['ant', 'claude'], apiKeyUrl: 'https://console.anthropic.com/settings/keys' },
+  { id: 'gemini',       label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com',  defaultModel: 'gemini-3.5-flash', needsApiKey: true,  listingType: 'gemini',    aliases: ['gmi', 'google'], apiKeyUrl: 'https://aistudio.google.com/app/apikey' },
   { id: 'opencode',     label: 'OpenCode Zen',  baseUrl: 'https://opencode.ai/zen/v1',                 defaultModel: 'deepseek-v4.1-flash',    needsApiKey: true,  listingType: 'openai',     aliases: ['oc', 'zen'] , apiKeyUrl: 'https://opencode.ai/zen' },
   { id: 'openrouter',   label: 'OpenRouter',    baseUrl: 'https://openrouter.ai/api/v1',               defaultModel: 'google/gemma-3-27b-it:free', needsApiKey: true, listingType: 'openai', aliases: ['or'], apiKeyUrl: 'https://openrouter.ai/keys' },
   // Keyless free tier — no signup, rate-limited client-side (see FreeTierService).
   { id: 'pollinations', label: 'Free (Pollinations)', baseUrl: 'https://text.pollinations.ai/openai',    defaultModel: 'openai-fast',      needsApiKey: false, listingType: 'openai',     aliases: ['free', 'poll'], defaultEnabled: true },
-  { id: 'groq',         label: 'Groq',          baseUrl: 'https://api.groq.com/openai/v1',            defaultModel: 'llama3-70b-8192',  needsApiKey: true,  listingType: 'openai',     aliases: [] , apiKeyUrl: 'https://console.groq.com/keys' },
+  { id: 'groq',         label: 'Groq',          baseUrl: 'https://api.groq.com/openai/v1',            defaultModel: 'llama-3.3-70b-versatile',  needsApiKey: true,  listingType: 'openai',     aliases: [] , apiKeyUrl: 'https://console.groq.com/keys' },
   { id: 'deepseek',     label: 'DeepSeek',      baseUrl: 'https://api.deepseek.com/v1',                defaultModel: 'deepseek-chat',    needsApiKey: true,  listingType: 'openai',     aliases: ['ds'] , apiKeyUrl: 'https://platform.deepseek.com/api_keys' },
-  { id: 'cerebras',     label: 'Cerebras',      baseUrl: 'https://api.cerebras.ai/v1',                defaultModel: 'llama3.1-8b',      needsApiKey: true,  listingType: 'openai',     aliases: [] , apiKeyUrl: 'https://cloud.cerebras.ai' },
+  { id: 'cerebras',     label: 'Cerebras',      baseUrl: 'https://api.cerebras.ai/v1',                defaultModel: 'gpt-oss-120b',      needsApiKey: true,  listingType: 'openai',     aliases: [] , apiKeyUrl: 'https://cloud.cerebras.ai' },
   { id: 'mistral',      label: 'Mistral AI',    baseUrl: 'https://api.mistral.ai/v1',                  defaultModel: 'mistral-small-latest', needsApiKey: true, listingType: 'openai',   aliases: [] , apiKeyUrl: 'https://console.mistral.ai/api-keys' },
-  { id: 'xai',          label: 'xAI (Grok)',    baseUrl: 'https://api.x.ai/v1',                        defaultModel: 'grok-4.5',         needsApiKey: true,  listingType: 'openai',     aliases: ['grok'] , apiKeyUrl: 'https://console.x.ai' },
+  { id: 'xai',          label: 'xAI (Grok)',    baseUrl: 'https://api.x.ai/v1',                        defaultModel: 'grok-4.7',         needsApiKey: true,  listingType: 'openai',     aliases: ['grok'] , apiKeyUrl: 'https://console.x.ai' },
   { id: 'togetherai',   label: 'Together AI',   baseUrl: 'https://api.together.xyz/v1',                defaultModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo', needsApiKey: true, listingType: 'openai', aliases: ['together'] , apiKeyUrl: 'https://api.together.xyz/settings/api-keys' },
   { id: 'huggingface',  label: 'HuggingFace',   baseUrl: 'https://api-inference.huggingface.co/v1',   defaultModel: 'Qwen/Qwen2.5-72B-Instruct', needsApiKey: true, listingType: 'huggingface', aliases: ['hf'] , apiKeyUrl: 'https://huggingface.co/settings/tokens' },
   { id: 'perplexity',   label: 'Perplexity',    baseUrl: 'https://api.perplexity.ai',                  defaultModel: 'sonar-pro',        needsApiKey: true,  listingType: 'openai',     aliases: ['pplx'] , apiKeyUrl: 'https://www.perplexity.ai/settings/api' },
-  { id: 'cohere',       label: 'Cohere',        baseUrl: 'https://api.cohere.ai/v1',                   defaultModel: 'command-r-plus',   needsApiKey: true,  listingType: 'openai',     aliases: [] , apiKeyUrl: 'https://dashboard.cohere.com/api-keys' },
+  { id: 'cohere',       label: 'Cohere',        baseUrl: 'https://api.cohere.ai/v1',                   defaultModel: 'command-a-03-2025',   needsApiKey: true,  listingType: 'openai',     aliases: [] , apiKeyUrl: 'https://dashboard.cohere.com/api-keys' },
   { id: 'fireworks',    label: 'Fireworks AI',  baseUrl: 'https://api.fireworks.ai/inference/v1',      defaultModel: 'accounts/fireworks/models/llama-v3p3-70b-instruct', needsApiKey: true, listingType: 'openai', aliases: [] , apiKeyUrl: 'https://fireworks.ai/account/api-keys' },
   { id: 'deepinfra',    label: 'DeepInfra',     baseUrl: 'https://api.deepinfra.com/v1/openai',        defaultModel: 'meta-llama/Meta-Llama-3.1-70B-Instruct', needsApiKey: true, listingType: 'openai', aliases: [] , apiKeyUrl: 'https://deepinfra.com/dash/api_keys' },
   { id: 'ai21',         label: 'AI21 Labs',     baseUrl: 'https://api.ai21.com/studio/v1',             defaultModel: 'jamba-1.5-mini',   needsApiKey: true,  listingType: 'openai',     aliases: [] , apiKeyUrl: 'https://studio.ai21.com/account/api-key' },
@@ -78,6 +78,11 @@ const FALLBACK_MODELS: Record<string, StaticModelOption[]> = {
     { id: 'anthropic/claude-3.5-sonnet',        label: 'Claude 3.5 Sonnet', free: false, context: '200k', tools: true, vision: true  },
   ],
   openai: [
+    // Verified against platform.openai.com/docs/models (2026-12).
+    { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', free: false, context: '1M', tools: true, vision: true },
+    { id: 'gpt-6.2-sol',   label: 'GPT-6.2 Sol',   free: false, context: '1M', tools: true, vision: true },
+    { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', free: false, context: '1M', tools: true, vision: true },
+    { id: 'gpt-6-luna',    label: 'GPT-6 Luna',    free: false, context: '1M', tools: true, vision: true },
     { id: 'gpt-5.5',       label: 'GPT-5.5',       free: false, context: '1M', tools: true, vision: true },
     { id: 'gpt-5.4',       label: 'GPT-5.4',       free: false, context: '1M', tools: true, vision: true },
     { id: 'gpt-5.4-mini',  label: 'GPT-5.4 Mini',  free: false, context: '1M', tools: true, vision: true },
@@ -91,6 +96,10 @@ const FALLBACK_MODELS: Record<string, StaticModelOption[]> = {
     { id: 'gpt-4o-mini',   label: 'GPT-4o Mini',   free: false, context: '128k', tools: true, vision: true },
   ],
   anthropic: [
+    // Verified against platform.claude.com/docs/en/about-claude/models/overview (2026-12)
+    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', free: false, context: '1M', tools: true, vision: true },
+    { id: 'claude-opus-5-5',   label: 'Claude Opus 5.5',   free: false, context: '1M', tools: true, vision: true },
+    { id: 'claude-haiku-5-5',  label: 'Claude Haiku 5.5',  free: false, context: '1M', tools: true, vision: true },
     { id: 'claude-opus-4-8',   label: 'Claude Opus 4.8',   free: false, context: '1M', tools: true, vision: true },
     { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6', free: false, context: '1M', tools: true, vision: true },
     { id: 'claude-haiku-4-5',  label: 'Claude Haiku 4.5',  free: false, context: '200k', tools: true, vision: true },
@@ -98,6 +107,8 @@ const FALLBACK_MODELS: Record<string, StaticModelOption[]> = {
     { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', free: false, context: '1M', tools: true, vision: true },
   ],
   gemini: [
+    // Gemini 2.5 general-use models are deprecated as of 2026-12-01.
+    { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash', free: true, context: '1M', tools: true, vision: true },
     { id: 'gemini-2.5-flash',     label: 'Gemini 2.5 Flash', free: true,  context: '1M', tools: true, vision: true },
     { id: 'gemini-2.5-pro',       label: 'Gemini 2.5 Pro',   free: false, context: '1M', tools: true, vision: true },
     { id: 'gemini-2.0-flash',     label: 'Gemini 2.0 Flash', free: true,  context: '1M', tools: true, vision: true },
@@ -116,6 +127,9 @@ const FALLBACK_MODELS: Record<string, StaticModelOption[]> = {
     { id: 'deepseek-reasoner', label: 'DeepSeek R1',    free: false, context: '64k', tools: false, vision: false },
   ],
   cerebras: [
+    // Verified against inference-docs.cerebras.ai/models/overview (2026-12).
+    { id: 'gpt-oss-120b', label: 'GPT-OSS 120B', free: false, context: '131k', tools: true, vision: false },
+    { id: 'qwen-3.8-27b', label: 'Qwen 3.8 27B', free: false, context: '128k', tools: true, vision: false },
     { id: 'llama-3.3-70b', label: 'Llama 3.3 70B', free: true, context: '8k', tools: true, vision: false },
     { id: 'llama3.1-8b',   label: 'Llama 3.1 8B',  free: true, context: '8k', tools: true, vision: false },
   ],
@@ -127,6 +141,8 @@ const FALLBACK_MODELS: Record<string, StaticModelOption[]> = {
     { id: 'open-mixtral-8x7b',      label: 'Mixtral 8x7B',   free: true,  context: '32k',  tools: false, vision: false },
   ],
   xai: [
+    // Verified against docs.grok.com/developers/models (2026-12).
+    { id: 'grok-4.7', label: 'Grok 4.7', free: false, context: '500k', tools: true, vision: true },
     { id: 'grok-4.5',    label: 'Grok 4.5',    free: false, context: '500k', tools: true, vision: true },
     { id: 'grok-4.3',    label: 'Grok 4.3',    free: false, context: '1M',   tools: true, vision: true },
     { id: 'grok-3',      label: 'Grok 3',      free: false, context: '131k', tools: true, vision: false },
@@ -151,6 +167,8 @@ const FALLBACK_MODELS: Record<string, StaticModelOption[]> = {
     { id: 'sonar-reasoning-pro', label: 'Sonar Reasoning Pro', free: false, context: '200k', tools: false, vision: false },
   ],
   cohere: [
+    // command-r-plus is retired; Command A is the supported chat model.
+    { id: 'command-a-03-2025', label: 'Command A', free: false, context: '256k', tools: true, vision: true },
     { id: 'command-r-plus', label: 'Command R+', free: false, context: '128k', tools: true, vision: false },
     { id: 'command-r',      label: 'Command R',  free: false, context: '128k', tools: true, vision: false },
   ],

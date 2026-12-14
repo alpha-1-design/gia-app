@@ -461,7 +461,7 @@ export const useProviderStore = create<GiaProviderState>()(
     {
       name: 'gia-provider-storage-v2',
       // Write-through: provider config includes API keys — never let a debounced
-      // timer hold a key that a killed WebView would lose (see ISSUES.md "API key lost").
+      // timer hold a key that a killed WebView would lose (see the API-key-lost notes).
       storage: createJSONStorage(() => idbStorageWriteThrough),
       partialize: (s) => ({ providers: s.providers, activeProvider: s.activeProvider, pendingTasks: s.pendingTasks }),
       // Unversioned persist: no version bump. Backfill timestamps on hydrate

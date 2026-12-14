@@ -332,7 +332,7 @@ async function executeSingleTool(
   useGiaStore.getState().setCurrentTool(toolCall.id);
   // Chat's in-message trace reads this directly and re-renders immediately;
   // the thought callback above only reaches it after the next message update
-  // (ISSUES.md #10).
+  // (issue #10).
   if (messageId) useGiaStore.getState().setLiveTool(messageId, tool.name);
 
   // Emit live search activity event before execution starts.

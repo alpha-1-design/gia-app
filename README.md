@@ -48,7 +48,6 @@ what they touched, the plan is one sentence, and details stay one tap away.
 
 | Area | Guide |
 | --- | --- |
-| Chat, Prompt Studio, agents, collaboration | [Chat, templates, and agents](docs/features/chat-and-agents.md) |
 | Model providers and multi-provider runs | [Providers and collaboration](docs/features/providers-and-collaboration.md) |
 | Local custom agents and MCP servers | [Nexus and MCP](docs/features/nexus-and-mcp.md) |
 | File attachments, PDF extraction, sandbox | [Documents and workspace](docs/features/documents-and-workspace.md) |

@@ -2,7 +2,7 @@
  * Crash diagnostics — captures a real app-code stack the moment React throws
  * error #185 ("Maximum update depth exceeded").
  *
- * The bug reported in ISSUES.md #1 only ever surfaced as minified vendor-react
+ * The bug reported in issue #1 only ever surfaced as minified vendor-react
  * internals, so there was no app frame to blame. #185 fires from inside the
  * scheduler, but React calls console.error with the component stack *before*
  * the commit is torn down, and a setState flood leaves a long tail of app frames

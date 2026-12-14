@@ -4,6 +4,64 @@ Chronological record of changes, rationale, and decisions.
 
 ---
 
+## 2026-12-14
+
+- **Docs cleanup:** removed `ISSUES.md`, `docs/FINDINGS.md` and
+  `docs/features/chat-and-agents.md`. Every app item was re-checked against the
+  code first; only #1 (Settings crash — needs a device reproduction) and #5
+  (PTY terminal — needs a JNI module) were genuinely unresolved, and their fix
+  directions are preserved in the 2026-12-13 entry below. Updated `README.md`,
+  `docs/features/`, `AGENTS.md` and code comments to drop dead links.
+- **Fix (idle shutdown):** the 5-minute terminal idle stop in `GIATerminalService`
+  had two holes. A session started via `spawn()` was only reaped on the next
+  `readOutput()`, so a backgrounded app left a dead entry that kept
+  `sessions.isEmpty()` false forever; and finishing a session never re-armed a
+  timer that `noteTerminalActivity()` had cancelled. `IDLE_STOP` and
+  `scheduleIdleStopIfIdle()` now reap exited sessions first, and the stdout
+  reader re-arms the timer when a command ends. Android compile and the 5
+  rootfs unit tests pass.
+- **PTY feasibility:** the earlier note that the NDK was unavailable was wrong —
+  NDK 27 is installable and bionic exposes `forkpty()` from API 23 (minSdk is
+  24). A JNI prototype compiles for both shipped ABIs. Not integrated: routing
+  proot's stdin/stdout through a JNI master fd would rewrite the whole terminal
+  I/O path and cannot be validated without a device; shipping that blind risks
+  breaking the working Shell tab. Left for a device-backed session.
+
+## 2026-12-13
+
+- **Open issues batch:** fixed seven of the nine remaining items in `ISSUES.md`.
+  - **#6:** refreshed stale `defaultModel` IDs against current provider docs
+    (OpenAI, Anthropic, Gemini, Groq, Cerebras, xAI, Cohere) with a test that
+    every curated default appears in its own catalog.
+  - **#8:** added an upfront delegation planner that assigns named specialists
+    to independent workstreams before the first model call.
+  - **#11:** `pruneGraph()` evicts low-value stale entities instead of the
+    oldest insert, and drops their dangling relationships/mentions.
+  - **#12:** added `GIACalendarPlugin` (CalendarContract), three native calendar
+    tools and proactive 30-minute event nudges with a tested decision layer.
+  - **#13:** the About phone preview now plays a four-step scripted session.
+  - **#19:** the terminal foreground service stops after five idle minutes.
+  - **#7:** closed only the rootfs half; app-data storage design remains future work.
+  - **Not fixed:** #1 (React #185 needs a live capture) and #5 (PTY needs a JNI
+    `forkpty` module or a bundled `script` binary).
+- **Fix:** Android build was broken on `main` since 2026-12-02. `replaceRootfs` had been pasted
+  inside the stdout reader loop of `TerminalSession` (`GIATerminalService.java`), so the
+  "Android native compile" CI job and the APK build both failed. The method is now a static
+  method of the service again, next to `restoreRootfsBackup`.
+- **Fix:** `GIATerminalRootfsTest` used `Files.writeString`/`readString`, which are not on the
+  Android compile classpath, so `testDebugUnitTest` could not compile. It now uses
+  `Files.write`/`readAllBytes` helpers. All 5 rootfs tests pass.
+- **Audit:** re-checked every item in `ISSUES.md` against `main`. Items 2, 9, 10, 15, 18, 19
+  and 20 were already fixed in code but still listed as open; they are now under "Shipped"
+  with the commit that closed them. 1, 5, 6, 7, 8, 11, 12 and 13 stay open with a note on
+  what is still missing.
+- **Feature:** `/skill <idea>` in the slash menu and **Skill Creator** in the command
+  palette hand the idea to GIA, which calls the existing `skill_create` tool
+  (`SlashCommands.ts`, `useChatState.ts`, `CommandPalette.tsx`). 4 tests.
+- **Docs:** `docs/FINDINGS.md` gained entries for the broken Android compile and for the
+  `EOVERRIDE` error that blocks the `sharp` / `ip-address` bumps.
+---
+
 ## 2026-10-24
 
 ### Release 2.4.0.19 — honest wake word, monochrome first run, Analyst timeout

@@ -29,4 +29,4 @@ trust, and review the permissions and approval prompts before allowing actions.
 3. Connect the server, then select its available tools for the local agent.
 4. Ask GIA in Chat to delegate work to that agent.
 
-For the main Chat experience, see [Chat, templates, and agents](./chat-and-agents.md).
+For step-by-step Chat instructions, see the [GIA manual](../../manual.md).

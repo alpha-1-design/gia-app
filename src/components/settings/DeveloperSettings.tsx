@@ -46,7 +46,7 @@ export const DeveloperSettings: React.FC = () => {
   const [networkLogs, setNetworkLogs] = useState<{ time: string; url: string; status: number; ms: number }[]>([]);
   const [capturingNetwork, setCapturingNetwork] = useState(false);
 
-  // ── Crash diagnostics (ISSUES.md #1) ───────────────────────────
+  // ── Crash diagnostics (issue #1) ───────────────────────────
   const [crashes, setCrashes] = useState<CrashCapture[]>(() => crashDiagnostics.getCaptures());
   const refreshCrashes = useCallback(() => setCrashes(crashDiagnostics.getCaptures()), []);
   const clearCrashes = useCallback(() => {

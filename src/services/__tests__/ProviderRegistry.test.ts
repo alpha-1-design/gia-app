@@ -75,8 +75,18 @@ describe('ProviderRegistry', () => {
   });
 
   describe('getDefaultModel', () => {
+    // Guards issue #6: a default model that is missing from its own
+    // curated catalog is exactly the stale-ID failure this pass fixed.
+    it('lists every curated default model in its own catalog', () => {
+      for (const provider of providerRegistry.getAllProviders()) {
+        const models = providerRegistry.getModels(provider.id);
+        if (models.length === 0) continue;
+        expect(models.map(m => m.id), provider.id).toContain(provider.defaultModel);
+      }
+    });
+
     it('returns default model', () => {
-      expect(providerRegistry.getDefaultModel('openai')).toBe('gpt-4o-mini');
+      expect(providerRegistry.getDefaultModel('openai')).toBe('gpt-6.2-sol');
     });
 
     it('returns empty for unknown', () => {
@@ -196,8 +206,8 @@ describe('ProviderRegistry', () => {
       });
       const ids = providerRegistry.getModels('openai').map((m) => m.id);
       expect(ids).toContain('brand-new');
-      expect(ids).toContain('gpt-4o-mini');
-      expect(ids.indexOf('gpt-4o-mini')).toBe(0);
+      expect(ids).toContain('gpt-6.2-sol');
+      expect(ids.indexOf('gpt-6.2-sol')).toBe(0);
     });
   });
 

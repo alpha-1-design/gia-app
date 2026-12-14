@@ -4,7 +4,9 @@ import { useProviderStore } from '../store/useProviderStore';
 export type SlashCommandResult = {
   handled: boolean;
   message?: string;
-  action?: 'clear' | 'compact' | 'mode-switch' | 'new-session' | 'show-skills' | 'show-help';
+  action?: 'clear' | 'compact' | 'mode-switch' | 'new-session' | 'show-skills' | 'show-help' | 'create-skill';
+  /** For `create-skill`: what the user asked the skill to do. */
+  topic?: string;
 };
 
 export type Giamode = 'code' | 'plan' | 'ask' | 'build';
@@ -29,6 +31,8 @@ const COMMANDS: Record<string, { description: string; alias?: string[] }> = {
   status:   { description: 'Show provider, model, and feature status', alias: ['info'] },
   export:   { description: 'Export current chat as markdown', alias: [] },
   model:    { description: 'Switch model or show current model', alias: [] },
+  // issue #14: skill_create existed as a tool only, so it was not discoverable.
+  skill:    { description: 'Create a custom skill: /skill <what it should do>', alias: ['skill-create', 'createskill'] },
 };
 
 export function getSlashCommands(): SlashCommandMeta[] {
@@ -36,7 +40,7 @@ export function getSlashCommands(): SlashCommandMeta[] {
     name,
     description: info.description,
     aliases: info.alias ?? [],
-    args: name === 'mode' || name === 'model',
+    args: name === 'mode' || name === 'model' || name === 'skill',
   }));
 }
 
@@ -218,6 +222,20 @@ export function processSlashCommand(input: string): SlashCommandResult {
     case 'marketplace':
     case 'store': {
       return { handled: true, message: '🏪 Opening skills marketplace...', action: 'show-skills' };
+    }
+
+    case 'skill':
+    case 'skill-create':
+    case 'createskill': {
+      const topic = args.join(' ').trim();
+      if (!topic) {
+        return {
+          handled: true,
+          message: 'Describe the skill after the command, for example `/skill code review checklist`.',
+        };
+      }
+      // The skill_create tool does the real work; this command only routes to it.
+      return { handled: true, action: 'create-skill', topic };
     }
 
     case 'status':

@@ -2,6 +2,14 @@ import { logger } from '../../utils/logger';
 import { useAutonomyStore } from '../../store/useAutonomyStore';
 import { useGiaStore } from '../../store/useGiaStore';
 import { autonomousAgent } from './AutonomousAgent';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { isNativePlatform } from '../../utils/helpers';
+import nativeCalendarService from '../NativeCalendarService';
+import { findNudgeCandidates, notificationIdFor } from './calendarNudge';
+
+/** Event ids GIA has already nudged about, with the time of the nudge. */
+const calendarNudges = new Map<string, number>();
+let lastCalendarCheck = 0;
 
 export class ProactiveEngine {
   private intervalId: ReturnType<typeof setInterval> | null = null;
@@ -59,6 +67,36 @@ export class ProactiveEngine {
     logger.log('[ProactiveEngine] Switched to fast interval (10s) for long-running mode');
   }
 
+  private async checkUpcomingCalendar(): Promise<void> {
+    if (!isNativePlatform() || !nativeCalendarService.isAvailable()) return;
+    const now = Date.now();
+    // One content-provider query every five minutes is enough for a 30-minute
+    // warning, and keeps this nudge cheap on battery.
+    if (now - lastCalendarCheck < 5 * 60000) return;
+    lastCalendarCheck = now;
+    let events;
+    try {
+      events = await nativeCalendarService.listEvents(1);
+    } catch {
+      return; // Permission not granted or provider unavailable — stay quiet.
+    }
+    const candidates = findNudgeCandidates(events, now, calendarNudges);
+    for (const { event, minutesAway } of candidates) {
+      try {
+        await LocalNotifications.schedule({
+          notifications: [{
+            id: notificationIdFor(event.id),
+            title: event.title,
+            body: `Starts in ${minutesAway} minute${minutesAway === 1 ? '' : 's'}.`,
+          }],
+        });
+        calendarNudges.set(event.id, now);
+      } catch {
+        // A failed notification must not stop the autonomy tick.
+      }
+    }
+  }
+
   private async checkHangingSteps(): Promise<void> {
     const store = useAutonomyStore.getState();
     const now = Date.now();
@@ -103,6 +141,7 @@ export class ProactiveEngine {
         return;
       }
 
+      await this.checkUpcomingCalendar();
       await this.checkHangingSteps();
 
       const maxConcurrent = isLongRunning ? 3 : 1;

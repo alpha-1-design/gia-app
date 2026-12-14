@@ -87,7 +87,7 @@ export const TurnTrace: React.FC<TurnTraceProps> = ({
   const completedLabel = groups.length > 0 || duration ? 'Worked' : 'Thoughts';
 
   // The live tool label comes straight from the tool runner, so it flips at the
-  // same moment the activity panel does (ISSUES.md #10). Falls back to the
+  // same moment the activity panel does (issue #10). Falls back to the
   // grouped trace, then the message-level phase.
   const liveLabel = liveTool
     ?? (running ? (TOOL_META[running.toolName]?.label ?? running.verb) : (PHASE_LABEL[phase] ?? 'Thinking'));

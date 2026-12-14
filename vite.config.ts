@@ -28,6 +28,10 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     css: false,
     pool: 'threads',
+    // jsdom renders of the large settings/chat pages can exceed the 5s
+    // default when the whole suite shares a CPU; they finish in milliseconds
+    // in isolation. A 20s ceiling removes the flake without masking hangs.
+    testTimeout: 20000,
   },
   plugins: [
     react(),

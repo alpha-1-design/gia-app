@@ -78,6 +78,10 @@ export const ACTION_META: Record<string, { verb: string; singular: string; plura
   task_create: { verb: 'Created', singular: 'task', plural: 'tasks' },
   social_create_post: { verb: 'Created', singular: 'post', plural: 'posts' },
   connector_call: { verb: 'Called', singular: 'API', plural: 'APIs' },
+  // Skills: match the job-timeline design ("Loaded 3 skills").
+  skill_load: { verb: 'Loaded', singular: 'skill', plural: 'skills' },
+  skill_list: { verb: 'Listed', singular: 'skill', plural: 'skills' },
+  skill_activate: { verb: 'Activated', singular: 'skill', plural: 'skills' },
 };
 
 export const CATEGORY_FALLBACK: Record<string, { verb: string; singular: string; plural: string }> = {
