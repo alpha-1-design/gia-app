@@ -52,23 +52,33 @@ time it happens.
 ---
 
 ### 2. Distro switch silently destroys the previous install
-**Symptom:** Alpine and Ubuntu share a single rootfs path
-(`android/app/src/main/java/com/alpha1studio/gia/GIATerminalService.java`,
-`ROOTFS_DIR = "rootfs"` — not distro-namespaced). Tapping "Install Ubuntu
-instead" while Alpine is installed wipes the folder
-(`deleteRecursive(rootfsDir)`) and extracts the new tarball from scratch.
-Confirmed in `GIATerminalPlugin.java`'s `doDownloadRootfs` /
-`extractAndVerify`.
+**Status: FIXED** (shipped in `8a66b369`, verified 2026-12-14). This entry was
+stale and incorrectly listed as "Not started" long after the fix landed —
+which is why the release-readiness audit initially flagged it as open.
 
-**Impact:** any packages installed, files created in `/workspace`, or shell
-history in the current distro are gone — permanently — the moment the user
-switches or reinstalls. No warning beyond the UI copy "(replaces current
-rootfs)", no backup, no way to have both installed at once.
+**What was wrong:** Alpine and Ubuntu shared one rootfs path (`rootfs/`), so
+installing/swapping a distro deleted the other one's packages, `/workspace`
+files, and shell history with no backup.
 
-**Fix direction:** separate rootfs directories per distro
-(`rootfs-alpine/`, `rootfs-ubuntu/`), switching between them without
-deletion. Needs native-side changes (Java) plus a migration path for
-users who already have a rootfs under the old shared path. Not started.
+**What shipped:**
+- `rootfsDirForOs()` namespaces installs to `rootfs-alpine/` and
+  `rootfs-ubuntu/`; both can coexist.
+- `resolveRootfsDir()` migrates a legacy shared `rootfs/` into the correct
+  namespaced directory by rename (never copy-then-delete), so existing users
+  keep everything.
+- `replaceRootfs()` renames the old tree to `<name>.previous` before
+  activation and puts it back if activation fails; the backup is only
+  deleted after a successful switch.
+- `installed-os.txt` marker selects the active distro; switching to an
+  already-installed distro just flips the marker, with no deletion.
+- GUI: "Switch to installed Alpine/Ubuntu" with a ✓ on installed distros,
+  and both `hasAlpine`/`hasUbuntu` reported by `getSetupStatus`.
+
+**Verification:** `GIATerminalRootfsTest.java` has 5 passing JVM tests covering
+legacy migration with workspace preservation, coexistence of both distros,
+interrupted-replacement recovery, rollback on failed replacement, and
+successful activation. As of 2026-12-14 these are wired into CI via
+`:app:testDebugUnitTest` (previously they existed but never ran in CI).
 
 ---
 

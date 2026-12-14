@@ -50,3 +50,8 @@ jobs:
           rm -rf /tmp/gradle /tmp/gradle.zip
       - name: Compile Android Java
         run: cd android && ./gradlew :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+      # The distro-preservation tests are the only guard against the
+      # rootfs-switch data-loss bug (two distros sharing one path). They used
+      # to exist but never run in CI, so a regression could ship silently.
+      - name: Android JVM unit tests
+        run: cd android && ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace

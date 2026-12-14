@@ -872,12 +872,16 @@ export default function SandboxSetupPanel() {
               </div>
             )}
 
-            {/* Quick info */}
+            {/* Quick info — use the path the native plugin actually resolved.
+                The old hardcoded `.../terminal/rootfs` was the pre-namespacing
+                shared path; since Alpine/Ubuntu live in rootfs-alpine and
+                rootfs-ubuntu it pointed users at a directory that no longer
+                exists (or, worse, at the other distro's install). */}
             <div className="bg-white/5 rounded-xl p-4 space-y-2">
               <h4 className="text-xs font-semibold opacity-70">Paths</h4>
-              <div className="font-mono text-[11px] space-y-1 opacity-50">
-                <div>Rootfs:   /data/data/com.alpha1studio.gia/files/terminal/rootfs</div>
-                <div>Workspace: /data/data/com.alpha1studio.gia/files/terminal/rootfs/workspace</div>
+              <div className="font-mono text-[11px] space-y-1 opacity-50 break-all">
+                <div>Rootfs:   {setupStatus?.rootfsPath || '~/terminal/rootfs-' + packageOs}</div>
+                <div>Workspace: {(setupStatus?.rootfsPath || '~/terminal/rootfs-' + packageOs) + '/workspace'}</div>
                 <div>Home:     /root (inside sandbox)</div>
               </div>
             </div>
