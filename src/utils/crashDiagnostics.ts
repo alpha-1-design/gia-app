@@ -119,7 +119,7 @@ class CrashDiagnostics {
     const text = value instanceof Error ? value.message : String(value);
     return (
       text.includes('Maximum update depth exceeded') ||
-      /[^0-9]185[^0-9]/.test(text)
+      /(^|[^0-9])185([^0-9]|$)/.test(text)
     );
   }
 
