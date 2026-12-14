@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../config/version';
 import { logger } from '../utils/logger';
 import type { MCPServerConfig } from '../store/useMCPStore';
 import type { ToolResult, MCPStructuredResult } from './tools/types';
@@ -56,7 +57,7 @@ export class MCPClient {
       }
 
       this._client = new Client(
-        { name: 'GIA', version: '2.4.0.19' },
+        { name: 'GIA', version: APP_VERSION },
         { capabilities: {} }
       ) as unknown as MCPClientHandle;
 

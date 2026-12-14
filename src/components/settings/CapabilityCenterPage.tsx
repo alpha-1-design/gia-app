@@ -91,8 +91,8 @@ export const CapabilityCenterPage: React.FC<{ onBack: () => void; onNavigate: (p
       detail: !native ? 'Browser camera picker is available when supported.' : permissions.camera === 'granted' ? 'Camera permission granted.' : 'GIA needs camera permission to take and analyze photos.',
       state: !native ? 'fallback' : permissions.camera === 'granted' ? 'ready' : permissions.camera === 'denied' ? 'needs_permission' : 'needs_setup',
       icon: <Camera size={16} />,
-      action: 'Open System settings',
-      route: 'system',
+      action: 'Open Permissions',
+      route: 'permissions',
     },
     {
       id: 'microphone',
@@ -109,8 +109,8 @@ export const CapabilityCenterPage: React.FC<{ onBack: () => void; onNavigate: (p
       detail: !native ? 'Browser geolocation is available after user approval.' : permissions.location === 'granted' ? 'Location permission granted.' : 'GIA can use location only after you approve it.',
       state: !native ? 'fallback' : permissions.location === 'granted' ? 'ready' : permissions.location === 'denied' ? 'needs_permission' : 'needs_setup',
       icon: <Activity size={16} />,
-      action: 'Open System settings',
-      route: 'system',
+      action: 'Open Permissions',
+      route: 'permissions',
     },
     {
       id: 'files',
@@ -145,8 +145,8 @@ export const CapabilityCenterPage: React.FC<{ onBack: () => void; onNavigate: (p
       detail: notifications ? 'Notifications are enabled.' : 'Enable notifications for reminders and background responses.',
       state: notifications ? 'ready' : native ? 'needs_setup' : 'fallback',
       icon: <MessageSquare size={16} />,
-      action: 'Open System settings',
-      route: 'system',
+      action: 'Open Permissions',
+      route: 'permissions',
     },
   ];
 

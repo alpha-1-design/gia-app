@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../config/version';
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Wrench, CheckCircle2, Sparkles, ShieldCheck, Terminal } from 'lucide-react';
@@ -7,7 +8,7 @@ interface ChangelogProps {
   onClose: () => void;
 }
 
-const VERSION = '2.4.0.19';
+const VERSION = APP_VERSION;
 
 const sections = [
   {

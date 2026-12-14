@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../../config/version';
 export interface GatewayRoute {
   id: string;
   name: string;
@@ -117,7 +118,7 @@ class GatewayManager {
     const start = performance.now();
     try {
       const headers: Record<string, string> = {
-        'User-Agent': 'GIA-Gateway/2.4.0.19',
+        'User-Agent': `GIA-Gateway/${APP_VERSION}`,
         ...route.headers,
       };
       if (body) headers['Content-Type'] = 'application/json';
@@ -181,7 +182,7 @@ class GatewayManager {
     const start = performance.now();
     const res = await fetch(url, {
       method,
-      headers: { 'User-Agent': 'GIA-Gateway/2.4.0.19', ...headers },
+      headers: { 'User-Agent': `GIA-Gateway/${APP_VERSION}`, ...headers },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(30000),
     });

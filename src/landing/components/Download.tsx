@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../../config/version';
 import { motion } from 'motion/react'
 import { Package, Download as DownloadIcon, ArrowRight, Rocket, Boxes, Terminal, Wifi, RefreshCcw, ExternalLink, ShieldCheck, KeyRound, Smartphone } from 'lucide-react'
 
@@ -98,13 +99,13 @@ export function Download() {
             <div className="max-w-xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-400/20 text-violet-200 text-[10px] font-bold uppercase tracking-widest mb-4">
                 <Smartphone size={12} />
-                Phone · v2.4.0.19
+                Phone · v{APP_VERSION}
               </div>
               <h3 className="text-2xl sm:text-3xl font-bold text-white mb-3">
                 A real assistant for your Android device.
               </h3>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                GIA v2.4.0.19 brings a real on-device “Hey Jarvis” wake-word listener, a quieter
+                GIA v{APP_VERSION} brings a real on-device “Hey Jarvis” wake-word listener, a quieter
                 monochrome first run, voice notes, Build Studio, GitHub project workflows, and an
                 experimental in-app browser. Terminal and workspace reliability improvements are
                 included too. Some features are Android-only and still being tested.
@@ -124,7 +125,7 @@ export function Download() {
             <span className="text-zinc-700">·</span>
             <span>Android APK available from GitHub Releases</span>
             <a href="https://github.com/alpha-1-design/gia-app/releases" target="_blank" rel="noopener noreferrer" className="text-violet-300 hover:text-violet-200 font-semibold transition-colors">
-              View v2.4.0.19 release →
+              View v{APP_VERSION} release →
             </a>
           </div>
         </motion.div>

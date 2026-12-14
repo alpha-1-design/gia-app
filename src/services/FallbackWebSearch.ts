@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../config/version';
 import { logger } from '../utils/logger';
 import { validateAndDeduplicateSources } from '../utils/sourceValidator';
 
@@ -257,7 +258,7 @@ class FallbackWebSearch {
       if (parentAbort?.signal.aborted) return [];
       const res = await fetch(
         `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&srlimit=5`,
-        { headers: { 'User-Agent': 'GIA/2.4.0.19' }, signal: withTimeout(5000, parentAbort) },
+        { headers: { 'User-Agent': `GIA/${APP_VERSION}` }, signal: withTimeout(5000, parentAbort) },
       );
       if (!res.ok) return [];
       const data = await res.json();

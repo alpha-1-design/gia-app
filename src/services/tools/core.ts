@@ -2,6 +2,7 @@ import { z } from 'zod';
 import CodeRunner from '../CodeRunner';
 import { useGiaStore } from '../../store/useGiaStore';
 import { providerRegistry } from '../ProviderRegistry';
+import { APP_VERSION } from '../../config/version';
 import { isNativePlatform } from '../../utils/helpers';
 import type { Tool } from './types';
 import credentialStore from '../../store/useCredentialStore';
@@ -21,7 +22,7 @@ const environmentInfo: Tool = {
       const giaTools = (await import('../GiaTools')).default;
       const info = {
         identity: {
-          name: 'GIA', fullName: 'Generative Interface Agent', version: '2.4.0.19',
+          name: 'GIA', fullName: 'Generative Interface Agent', version: APP_VERSION,
           tagline: 'Private on-device AI workspace',
           platform: native ? 'Android (Capacitor)' : 'Browser (Web)',
           architecture: 'React 18 + TypeScript + Zustand + Vite + Capacitor',

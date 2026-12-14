@@ -14,7 +14,6 @@ import { updateService, formatSize } from '../services/UpdateService';
 import type { UpdateInfo, DownloadProgress } from '../services/UpdateService';
 import { MCPPage } from '../components/settings/MCPPage';
 import { KnowledgePage } from '../components/settings/KnowledgePage';
-import ConfirmDialog from '../components/ConfirmDialog';
 import { ProfileIdentityPage } from '../components/settings/ProfileIdentityPage';
 import { ConnectionsPage } from '../components/settings/ConnectionsPage';
 import { SystemPage } from '../components/settings/SystemPage';
@@ -33,6 +32,7 @@ import { SkillsMarketplaceUI } from '../components/settings/SkillsMarketplaceSec
 import ErrorBoundary from '../components/ErrorBoundary';
 import { DashboardModule } from './DashboardModule';
 import { providerRegistry } from '../services/ProviderRegistry';
+import { APP_VERSION } from '../config/version';
 import { getProviderCapabilities, CAPABILITY_LABELS } from '../services/providers/capabilities';
 import type { ProviderCapabilities } from '../services/providers/capabilities';
 
@@ -84,7 +84,7 @@ const SettingsModule: React.FC = () => {
     theme, setTheme,
   } = useGiaStore(useShallow(s => ({
     setShowTerminal: s.setShowTerminal, userProfile: s.userProfile, setUserProfile: s.setUserProfile,
-    addNotification: s.addNotification, theme: s.theme, setTheme: s.setTheme,
+    theme: s.theme, setTheme: s.setTheme,
   })));
   const providers = useProviderStore(s => s.providers);
 
@@ -107,10 +107,6 @@ const SettingsModule: React.FC = () => {
   const [name, setProfileName] = useState(userProfile.name);
   const [bio, setBio] = useState(userProfile.bio);
   const [goals, setGoals] = useState(userProfile.goals);
-  const [confirmChats, setConfirmChats] = useState(false);
-  const dangerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => { return () => { if (dangerTimerRef.current) clearTimeout(dangerTimerRef.current); }; }, []);
-
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateState, setUpdateState] = useState<'idle' | 'downloading' | 'ready' | 'error'>('idle');
   const [downloadProgress, setDownloadProgress] = useState(0);
@@ -627,22 +623,9 @@ const SettingsModule: React.FC = () => {
 
       {/* Version */}
       <p className="text-center text-[10px] pb-4 pt-2" style={{ color: 'var(--gia-muted-2)' }}>
-        GIA v2.4.0.19 · Built by Samuel Mensah · Alpha-1 Studio, Ghana
+        GIA v{APP_VERSION} · Built by Samuel Mensah · Alpha-1 Studio, Ghana
       </p>
 
-      <ConfirmDialog
-        open={confirmChats}
-        title="Clear All Chats?"
-        message="This will permanently delete all conversations. This cannot be undone."
-        confirmLabel="Clear All"
-        danger
-        onConfirm={() => {
-          useGiaStore.setState({ sessions: [], activeSessionId: null });
-          dangerTimerRef.current = setTimeout(() => useGiaStore.getState().createSession(), 0);
-          setConfirmChats(false);
-        }}
-        onCancel={() => setConfirmChats(false)}
-      />
       <SettingsScrollControls scrollRef={mainScrollRef} />
     </div>
   );
