@@ -8,6 +8,7 @@ import { useProtocolStore } from '../store/useProtocolStore';
 import { useShallow } from 'zustand/react/shallow';
 import AnalyticsService from '../services/AnalyticsService';
 import { genId } from '../utils/id';
+import { messageSourceForProvider } from '../utils/messageSource';
 import { autoSummarizeIfNeeded } from '../services/brain/contextManager';
 import { processStreamForDisplay, processStreamChunk as sharedProcessStreamChunk, createStreamParser, flushThinkBlock, flushToolBlock, appendThought, appendThinking } from '../utils/streamParser';
 
@@ -527,7 +528,7 @@ To bundle files, respond with \`[GIA:zip:filename.zip]\` after outputting the fi
         useGiaStore.setState({
           sessions: useGiaStore.getState().sessions.map(s =>
             s.id === sessionId
-              ? { ...s, messages: s.messages.map(m => m.message.id === asstId ? { ...m, message: { ...m.message, model: res.model || m.message.model, tokenUsage: res.tokenUsage || m.message.tokenUsage, source: res.provider === 'local-llm' ? 'on-device' : 'cloud' } } : m) }
+              ? { ...s, messages: s.messages.map(m => m.message.id === asstId ? { ...m, message: { ...m.message, model: res.model || m.message.model, tokenUsage: res.tokenUsage || m.message.tokenUsage, source: messageSourceForProvider(res.provider) } } : m) }
               : s
           ),
         });
@@ -726,7 +727,7 @@ To bundle files, respond with \`[GIA:zip:filename.zip]\` after outputting the fi
           useGiaStore.setState({
             sessions: useGiaStore.getState().sessions.map(s =>
               s.id === state.activeSessionId
-                ? { ...s, messages: s.messages.map(m => m.message.id === asstId ? { ...m, message: { ...m.message, model: contRes.model || m.message.model, tokenUsage: contRes.tokenUsage || m.message.tokenUsage, source: contRes.provider === 'local-llm' ? 'on-device' : 'cloud' } } : m) }
+                ? { ...s, messages: s.messages.map(m => m.message.id === asstId ? { ...m, message: { ...m.message, model: contRes.model || m.message.model, tokenUsage: contRes.tokenUsage || m.message.tokenUsage, source: messageSourceForProvider(contRes.provider) } } : m) }
                 : s
             ),
           });
@@ -976,7 +977,7 @@ To bundle files, respond with \`[GIA:zip:filename.zip]\` after outputting the fi
           useGiaStore.setState({
             sessions: useGiaStore.getState().sessions.map(s =>
               s.id === state.activeSessionId
-                ? { ...s, messages: s.messages.map(m => m.message.id === id ? { ...m, message: { ...m.message, model: genRes.model || m.message.model, tokenUsage: genRes.tokenUsage || m.message.tokenUsage, source: genRes.provider === 'local-llm' ? 'on-device' : 'cloud' } } : m) }
+                ? { ...s, messages: s.messages.map(m => m.message.id === id ? { ...m, message: { ...m.message, model: genRes.model || m.message.model, tokenUsage: genRes.tokenUsage || m.message.tokenUsage, source: messageSourceForProvider(genRes.provider) } } : m) }
                 : s
             ),
           });

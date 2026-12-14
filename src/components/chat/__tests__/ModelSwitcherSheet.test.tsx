@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, fireEvent, waitFor } from '@testing-library/react';
 import ModelSwitcherSheet from '../ModelSwitcherSheet';
 import { useProviderStore } from '../../../store/useProviderStore';
 import { providerRegistry } from '../../../services/ProviderRegistry';
@@ -85,6 +85,38 @@ describe('ModelSwitcherSheet', () => {
       refreshBar.parentElement!.parentElement as Element
     );
     expect(refreshBarDirectRowChild).toBe(false);
+  });
+
+  it('enables a keyless local provider when its model is picked', async () => {
+    // Regression (local-model E2E): Ollama was picked in the switcher, set as
+    // active, but never enabled because keyless providers have no Connect
+    // step. It stayed "Not connected", never fetched live models, and chat
+    // sent the stale catalog ID `qwen2.5` which 404s against `qwen2.5:3b`.
+    useProviderStore.setState({
+      activeProvider: 'openrouter',
+      providers: {
+        openrouter: { apiKey: 'k', model: 'gemma', enabled: true },
+        ollama: { apiKey: '', model: 'llama3.2', enabled: false, baseUrl: 'http://localhost:11434/v1' },
+      },
+      availableModels: {},
+      modelListStatus: {},
+    });
+
+    const { getByText } = render(<ModelSwitcherSheet open={true} onClose={() => {}} />);
+    // Select the Ollama provider column entry, then pick a model from its list.
+    fireEvent.click(getByText('Ollama (Local)').closest('button')!);
+    // The built-in catalog entry is available even before a live fetch.
+    const modelBtn = await waitFor(() => {
+      const b = [...document.querySelectorAll('button')]
+        .find(x => x.textContent?.includes('Llama 3.2'));
+      expect(b).toBeTruthy();
+      return b!;
+    });
+    fireEvent.click(modelBtn);
+
+    const state = useProviderStore.getState();
+    expect(state.providers.ollama.enabled).toBe(true);
+    expect(state.activeProvider).toBe('ollama');
   });
 
   it('marks an enabled keyless local provider as connected', () => {

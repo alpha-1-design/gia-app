@@ -75,6 +75,13 @@ const ModelSwitcherSheet: React.FC<ModelSwitcherSheetProps> = ({ open, onClose }
   const selectedCfg = providers[selected];
   const selectedNeedsKey = providerRegistry.getNeedsApiKey(selected);
   const selectedConnected = !!selectedCfg?.enabled && (!selectedNeedsKey || !!selectedCfg?.apiKey);
+  // Local, keyless providers (Ollama / LM Studio) can list their models without
+  // an API key. Allow the live fetch before the user "connects" so the switcher
+  // shows real server tags (e.g. qwen2.5:3b) instead of the stale built-in
+  // catalog IDs (qwen2.5) that do not exist on the running server and 404.
+  const selectedHasLiveLocalList =
+    !selectedNeedsKey &&
+    (providerRegistry.getProvider(selected)?.listingType === 'ollama' || selected === 'lmstudio');
   // Direct link to the provider's API-key page — users shouldn't have to
   // hunt for where to create a key before they can connect.
   const keyUrl = providerRegistry.getProvider(selected)?.apiKeyUrl;
@@ -85,10 +92,10 @@ const ModelSwitcherSheet: React.FC<ModelSwitcherSheetProps> = ({ open, onClose }
   // call markCatalog() which sets availableModels → effect re-fires →\  // infinite loop. The ref ensures we only attempt once per (open + selection).
   useEffect(() => {
     if (!open) return;
-    const fetchKey = `${selected}-${selectedConnected}`;
+    const fetchKey = `${selected}-${selectedConnected}-${selectedHasLiveLocalList}`;
     if (fetchAttemptedRef.current === fetchKey) return;
     fetchAttemptedRef.current = fetchKey;
-    if (!selectedConnected) return;
+    if (!selectedConnected && !selectedHasLiveLocalList) return;
 
     const have = availableModels[selected]?.length ?? 0;
     const isLive = modelListStatus[selected] === 'live';
@@ -97,10 +104,10 @@ const ModelSwitcherSheet: React.FC<ModelSwitcherSheetProps> = ({ open, onClose }
       fetchModels(selected).catch(() => {}).finally(() => setLoadingModels(false));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, selected, selectedConnected]);
+  }, [open, selected, selectedConnected, selectedHasLiveLocalList]);
 
-  const rawModels = selectedConnected
-    ? (availableModels[selected] ?? []).length > 0
+  const rawModels = selectedConnected || selectedHasLiveLocalList
+    ? (modelListStatus[selected] === 'live' && (availableModels[selected] ?? []).length > 0)
       ? (availableModels[selected] ?? [])
       : providerRegistry.getModels(selected)
     : providerRegistry.getModels(selected);
@@ -123,6 +130,11 @@ const ModelSwitcherSheet: React.FC<ModelSwitcherSheetProps> = ({ open, onClose }
   };
 
   const handlePickModel = (modelId: string) => {
+    // A keyless local provider has no Connect step, so picking its model is
+    // the connect action. Without enabling it here it stays "Not connected"
+    // forever, the "No AI provider configured" banner shows even though a
+    // request is about to be sent, and its live model list is never fetched.
+    if (!selectedNeedsKey && !selectedCfg?.enabled) setProviderKey(selected, '');
     setProviderModel(selected, modelId);
     if (selected !== activeProvider) setActiveProvider(selected);
     onClose();
