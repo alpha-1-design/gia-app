@@ -79,7 +79,10 @@ class GiaBrain {
 
       // Emit tool execution status so the user sees what GIA is doing
       if (req.onThought) {
-        const toolNameRegex = /```tool\s*\n?\s*"?id"?\s*:\s*"([^"]+)"/g;
+        // Allow the `{` of a JSON object before `"id"`: minified tool blocks
+        // like ```tool\n{"id":"note_create",...} are the common case, and the
+        // previous pattern never matched them, so no execution status was shown.
+        const toolNameRegex = /```tool\s*\n?\s*\{?\s*"?id"?\s*:\s*"([^"]+)"/g;
         const toolNames = new Set<string>();
         let tnMatch;
         while ((tnMatch = toolNameRegex.exec(text)) !== null) {

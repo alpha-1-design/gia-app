@@ -59,6 +59,11 @@ Return ONLY the JSON, no other text.`;
             action: s.action || 'Work on this step',
             expectedOutcome: s.expectedOutcome || 'Step completed successfully',
             assignedTool: s.assignedTool || undefined,
+            // Critical: without an explicit status the store cannot find this
+            // step via getNextActionableStep()/getActiveSteps(), so an LLM-made
+            // plan silently never executes. The fallback path set this already;
+            // the LLM path did not. Keep them identical.
+            status: 'pending',
           })),
           summary: parsed.summary || `Plan to ${goalTitle.toLowerCase()}`,
         };

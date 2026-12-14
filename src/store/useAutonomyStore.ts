@@ -115,7 +115,9 @@ export const useAutonomyStore = create<AutonomyStore>()(
         const plan: Plan = {
           id,
           goalId,
-          steps: steps.map(s => ({ ...s, id: genId() })),
+          // Defensive default: every step must have a status, otherwise the
+          // planner's LLM path can create steps the executor can never pick up.
+          steps: steps.map(s => ({ ...s, status: s.status ?? 'pending' as StepStatus, id: genId() })),
           status: 'active',
           created: Date.now(),
           updated: Date.now(),
