@@ -255,7 +255,7 @@ ExoPlayer 1.11.1 (November 2026) supports:
 
 | Asset | License | Implication for GIA |
 |---|---|---|
-| **mpv binary** | CC BY-NC-SA (per DEVLOG.md 2026-10-06) | Allowed for local-first internal tool; cannot redistribute in a commercial product without replacing or obtaining separate license. **Mitigation:** Use `mpv` only as subprocess sidecar; do not bundle binary in release APK. For Tauri desktop, same principle — ship mpv binary only in development; in production, rely on system mpv or ffmpeg-only path. |
+| **mpv binary** | GPL (libmpv is LGPL) | Use `mpv` only as a subprocess sidecar; do not link libmpv into the app. For Tauri desktop, rely on a system mpv or ffmpeg-only path. Note: the CC BY-NC-SA asset in this project is the bundled Hey Jarvis wake-word model, not mpv — see `docs/wake-word.md`. |
 | **FFmpeg** | GPLv3 + patent grants | If linking statically, GPL viral effect applies. **Mitigation:** Use FFmpeg via subprocess (spawn process, pipe stdin/stdout). GIA never links libffmpeg; all transcoding goes through `ffmpeg` CLI subprocess. This avoids GPL contamination of the app. |
 | **WebM/AV1** | Royalty-free (AOM patent grant) | No restrictions; can ship in app. |
 | **H.264/AVC** | AVC patent pool | Royalties apply for >$100k annual revenue; negligible for local-first app under that threshold. |
@@ -344,7 +344,7 @@ ExoPlayer 1.11.1 (November 2026) supports:
 16. **GIA Library brief (docs/research/00-brief.md):** local-first vision and non-negotiables
 17. **Android Storage research (docs/research/03-android-storage-media.md):** SAF, MediaStore, MANAGE_EXTERNAL_STORAGE
 18. **Desktop stack research (docs/research/04-desktop-stack.md):** Tauri 2, mpv/libmpv, ffmpeg sidecar, pipeline design
-19. **mpv licensing (DEVLOG.md 2026-10-06):** CC BY-NC-SA notice for Hey Jarvis wakeword models
+19. **Wake-word model licensing (`docs/wake-word.md`):** CC BY-NC-SA notice for Hey Jarvis wake-word models
 20. **Play Console MANAGE_EXTERNAL_STORAGE policy:** https://support.google.com/googleplay/android-developer/answer/10467955
 21. **BLAKE3 specification:** https://blake3.info/
 22. **sqlite-vec ANN search:** https://github.com/crepresented/sqlite-vec

@@ -84,7 +84,7 @@ Vitest 4, `globals: true`, `jsdom`, `setupFiles: ./src/test/setup.ts` (mocks Ind
 
 - After `npm run build`: `npx cap sync android && npx cap open android`. `android/` is committed; `cap sync` only refreshes web assets and plugin config.
 - APK CI (`build-apk.yml`): `npm ci --legacy-peer-deps` → `npm run build` → Java 21 (Temurin) → `npx cap sync android` → gradle-wrapper regen → keystore restore → `./gradlew assembleDebug` + `assembleRelease`. Release signing uses the persistent `RELEASE_KEYSTORE_BASE64` repo secret — without it CI signs with a throwaway keystore and the APK can't update an existing install.
-- Tracked binaries — never hand-edit or "clean up": `android/app/src/main/assets/{terminal/alpine-minirootfs.tar.gz, terminal/proot, wakeword/*.onnx}`, `android/app/src/main/jniLibs/arm64-v8a/libproot.so`, `server/proot`. The Hey Jarvis wakeword models are **CC BY-NC-SA** (`DEVLOG.md` 2026-10-06, `docs/wake-word.md`) — replace with a custom model before monetizing.
+- Tracked binaries — never hand-edit or "clean up": `android/app/src/main/assets/{terminal/alpine-minirootfs.tar.gz, terminal/proot, wakeword/*.onnx}`, `android/app/src/main/jniLibs/arm64-v8a/libproot.so`, `server/proot`. The Hey Jarvis wakeword models are **CC BY-NC-SA** (`docs/wake-word.md`) — replace with a custom model before monetizing.
 - `setup-android.sh` (Termux) does install → build → `cap add`/`cap sync` → inline Python patches for `AndroidManifest.xml` permissions. `android-manifest-patch/` and `android-res-patch/` are unreferenced reference copies — no script reads them.
 - `daemon/` is a separate sub-project (`gia-gateway-daemon`, Telegram/Discord gateway) with its own `node --test` suite — root `npm run test` does not cover it (eslint does lint it).
 
@@ -97,12 +97,12 @@ Vitest 4, `globals: true`, `jsdom`, `setupFiles: ./src/test/setup.ts` (mocks Ind
 - `public/docs/gia-docs.json` is hand-maintained and shipped to the GitHub Pages URL the system prompt tells the model to fetch (`src/services/buildGiaSystem.ts`); the landing docs view reads it too — update it when user-facing features change.
 - Never commit changes unless explicitly requested.
 
-## Docs & trackers worth knowing
+## Docs worth knowing
 
 - `docs/features/development.md` — architecture map + Android sync notes; `manual.md` — user-facing feature manual.
-- `DEVLOG.md` — chronological change log; recent work appends a dated entry.
-- `issues.md` — QA report; resolved-issue history lives in `DEVLOG.md`.
 - `.github/copilot-instructions.md` — overlapping agent instructions; this file supersedes where they conflict (its eager/lazy module list is stale).
+
+**No change logs or QA trackers are kept in the repo.** They went stale — written by one agent, never updated, then trusted by the next agent over the actual code (a distro-switch fix was flagged as an open data-loss bug for exactly this reason). Verify current state by reading source and tests, not a tracker. GitHub issues and release notes are the source of truth for known problems and shipped changes.
 
 ## CI
 
