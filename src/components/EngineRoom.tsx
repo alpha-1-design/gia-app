@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { getProviderCapabilities, CAPABILITY_LABELS, type ProviderCapabilities } from '../services/providers/capabilities';
 import { providerMonitor } from '../services/ProviderMonitor';
 import { persistenceManager } from '../services/PersistenceManager';
+import { APP_VERSION } from '../config/version';
 
 type LineType = 'cmd' | 'res' | 'err' | 'info' | 'prompt' | 'success';
 interface Line { type: LineType; text: string; id: number }
@@ -21,10 +22,13 @@ const mk = (type: LineType, text: string): Line => ({ type, text, id: lid++ });
 
 let lastExport: string | null = null;
 
+const BOX_INNER = 42;
+const boxLine = (text: string) => `║${text.padEnd(BOX_INNER)}║`;
+
 const BOOT: Line[] = [
   mk('info', '╔══════════════════════════════════════════╗'),
-  mk('info', '║      GIA ENGINE ROOM  v2.4.0.17           ║'),
-  mk('info', '║  22 Providers · Dynamic Model Fetch      ║'),
+  mk('info', boxLine(`      GIA ENGINE ROOM  v${APP_VERSION}`)),
+  mk('info', boxLine('  Cloud and local providers · Live models')),
   mk('info', '╚══════════════════════════════════════════╝'),
   mk('res', ''),
   mk('res', 'Supported: OpenRouter · Anthropic · OpenAI · Gemini'),

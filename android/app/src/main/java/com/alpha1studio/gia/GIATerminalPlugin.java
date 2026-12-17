@@ -441,6 +441,15 @@ public class GIATerminalPlugin extends Plugin {
         }, "rootfs-download").start();
     }
 
+    private String userAgent() {
+        try {
+            String name = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).versionName;
+            return "GIA/" + (name != null ? name : "unknown");
+        } catch (Exception e) {
+            return "GIA";
+        }
+    }
+
     private void doDownloadRootfs(String arch, int archId, String os, boolean forceReinstall) throws IOException {
         Context ctx = getContext();
         File terminalDir = new File(ctx.getFilesDir(), "terminal");
@@ -489,7 +498,7 @@ public class GIATerminalPlugin extends Plugin {
                     HttpURLConnection conn = (HttpURLConnection) new URL(downloadUrl).openConnection();
                     conn.setConnectTimeout(10000);
                     conn.setReadTimeout(30000);
-                    conn.setRequestProperty("User-Agent", "GIA/2.4.0.18");
+                    conn.setRequestProperty("User-Agent", userAgent());
 
                     int responseCode = conn.getResponseCode();
                     if (responseCode != 200) {

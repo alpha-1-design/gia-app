@@ -1,4 +1,4 @@
-# GIA v2.4.0.19 — User Manual
+# GIA v2.4.0.20 — User Manual
 
 GIA (Generative Interface Agent) is a private, local-first AI workspace for students, developers, and creators, built for Android. The browser build is a compatibility target.
 
@@ -8,16 +8,18 @@ GIA is designed for the phone first: one hand, one screen, and your context alwa
 
 GIA is part of a wider family of tools, but this manual covers the Android app. Every workflow below is written for touch, with a physical keyboard treated as an optional extra.
 
-## 🆕 What's New in v2.4.0.19
+## 🆕 What's New in v2.4.0.20
 
 | Change | Description |
 |-----|-------------|
-| **Monochrome first run** | The welcome screen is now a quiet, boxed sequence: thinking dots gather into the GIA wordmark, then the provider choices appear. No orb, no spirit artwork. |
-| **Wake word, told honestly** | The Android build really listens on-device with openWakeWord, but the only bundled phrase is **Hey Jarvis**. The old editable “hey gia” field is gone; Settings > Voice now says plainly that a custom Hey GIA model is not included. |
-| **Analyst can't hang forever** | Analysis now aborts after 75 seconds with a visible thinking state, and retries stop when you cancel. A stalled provider no longer leaves the module spinning. |
-| **One timeline, less chrome** | Removed the floating orb, console, protocol, reasoning-chain, segmented-reasoning and work-log panels. Live work and the finished result stay in the single job timeline. |
-| **Docs corrected** | The manual and in-app docs no longer describe wake word as a disabled stub or mention a Porcupine access key. Version references are now 2.4.0.19 / versionCode 26. |
-
+| **Composio connectors** | One Composio API key gives GIA access to hundreds of apps, with sign-in handled by Composio. Settings → Connections shows whether the key is verified, saved or rejected. |
+| **Build pushes to GitHub** | Build can create a GitHub repository and push a project's files to it. |
+| **Calendar access** | GIA can read and write your device calendar. Android asks for calendar permission the first time a tool needs it. |
+| **Local models behave** | Picking a model on Ollama or LM Studio now turns the provider on and loads the server's real model list, so stale names that returned 404 are gone. Replies from local servers are labelled on-device. |
+| **Autonomy goals run** | Goals planned by a model were silently never executed. They run now. |
+| **Sturdier terminal** | Switching between Alpine and Ubuntu keeps each distro's data. Finished sessions are ended, and the terminal service shuts down after five idle minutes. |
+| **Backups off, credentials protected** | Android cloud backup is off, so API keys and chats are not copied into device backups. Requests that carry credentials are no longer sent through public CORS proxies. |
+| **Lighter on battery** | The wake word listener checks audio less often, and the screen orb, Telegram polling, clipboard monitor and live clock pause or slow down when the screen is off or the app is hidden. |
 ## 🆕 What's New in v2.4.0.18
 
 | Change | Description |

@@ -17,6 +17,9 @@ const sections = [
     icon: Sparkles,
     color: '#a78bfa',
     items: [
+      'Composio connectors: one API key gives GIA access to hundreds of apps, with sign-in handled by Composio. Settings → Connections shows whether the key is verified, saved or rejected.',
+      'Build can create a GitHub repository and push a project’s files to it.',
+      'GIA can read and write your device calendar. Android asks for calendar permission the first time a tool needs it.',
       'A quieter first run: thinking dots gather into the GIA wordmark, then the provider choices appear in plain boxed cards. No orb, no spirit artwork, no wall of colour.',
       'Root Terminal now has a Shell tab: run commands in the on-device Alpine Linux environment with live output, a Stop button, command history, and a remembered working directory. Full-screen programs such as nano and vim are not supported yet.',
       'Settings → Voice now shows the “Hey Jarvis” openWakeWord status up front (On, Off, or Unavailable with the reason). The misleading editable “hey gia” phrase was removed.',
@@ -53,6 +56,10 @@ const sections = [
     icon: Wrench,
     color: '#f59e0b',
     items: [
+      'Autonomy goals planned by a model were silently never executed. They run now, covered by a new end-to-end test of planning, tool use, reflection and completion.',
+      'Picking a model on Ollama or LM Studio now turns the provider on and loads the server’s real model list, so stale model names that returned 404 are gone. Replies from local servers are labelled as on-device.',
+      'Switching between Alpine and Ubuntu keeps each distro’s data. The terminal service now ends finished sessions and shuts down after five idle minutes, and Settings shows the real install path.',
+      'Camera, location and notification shortcuts in GIA Capabilities now open Permissions, and an unreachable Clear All Chats dialog was removed.',
       'Analyst can no longer hang forever. A stalled provider now aborts after 75 seconds, cancellation stops the retry loop, and the module shows a visible thinking state instead of an endless spinner.',
       'Your own messages now sit right next to your avatar. The bubble was left-aligned in a full-width column while the avatar was pinned to the right edge, so short messages ended up far from it.',
       'Wake word is more dependable in the background: a “Heard Hey Jarvis” alert now actually pops up when Android blocks GIA from opening itself, and listening restarts automatically when you return to the app if the system stopped it while you were away.',
@@ -81,6 +88,8 @@ const sections = [
     icon: ShieldCheck,
     color: '#34d399',
     items: [
+      'Android cloud backup is now off, so API keys and chats are no longer copied into device backups. To move to a new phone, use Export in the Knowledge panel or the export command in Engine Room.',
+      'Requests that carry credentials are no longer sent through public CORS proxies. A proxy you configure yourself is still used.',
       'MCP runtime tokens are removed from persisted server definitions and loaded through the shared credential vault.',
       'Added Android Keystore-backed AES-GCM storage with migration support for existing credential records.',
       'SSH host verification now uses accept-new behavior instead of silently disabling host-key checks.',
@@ -94,6 +103,8 @@ const sections = [
     icon: Terminal,
     color: '#22d3ee',
     items: [
+      'The wake word listener now checks audio less often, and the screen orb, Telegram polling, clipboard monitor and live clock pause or slow down when the screen is off or the app is hidden, to save battery.',
+      'The version GIA shows and reports now comes from one place, so it cannot drift from the installed version.',
       'Wake word is described honestly: the Android build really listens on-device with openWakeWord, but the only bundled model is “Hey Jarvis”. There is no “Hey GIA” classifier yet, and the UI no longer pretends there is.',
       'Removed the floating orb, console, protocol, reasoning-chain, segmented-reasoning and work-log panels. Live work and the finished result now stay in the single job timeline.',
       'Version references across the app, Android package, documentation, user-agent strings and landing page are now 2.4.0.19 (versionCode 26).',

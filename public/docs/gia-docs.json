@@ -1,6 +1,6 @@
 {
-  "version": "2.4.0.19",
-  "updated": "2026-11-12",
+  "version": "2.4.0.20",
+  "updated": "2026-12-17",
   "sections": [
     {
       "id": "start",
@@ -176,7 +176,8 @@
           "GIA can list and switch skills herself via skill_list and skill_activate.",
           "The active skill shows as a chip in the chat header.",
           "Install community skills from SkillsMP, Anthropic's official collection, or user-shared templates.",
-          "Create your own skills: write a markdown instruction file and add it to Settings → Skills."
+          "Create your own skills: write a markdown instruction file and add it to Settings → Skills.",
+          "Composio connectors: save one Composio API key in Settings → Connections and GIA can use hundreds of connected apps. Sign-in is handled by Composio, and GIA verifies the key before it shows as connected."
         ]}
       ]
     },
@@ -317,7 +318,7 @@
       "blocks": [
         { "type": "p", "text": "GIA asks for protected permissions the first time a tool actually needs one, instead of letting Android deny them silently in the background." },
         { "type": "ul", "items": [
-          "Just-in-time asks: camera, location, contacts, SMS, notifications and speech recognition are requested on first use, not at install time.",
+          "Just-in-time asks: camera, location, contacts, calendar, SMS, notifications and speech recognition are requested on first use, not at install time.",
           "In-app control: Settings → Permissions shows every permission GIA uses, its current state, and a shortcut to change it in system settings.",
           "Denied tools report back: when you decline, the model is told the tool was denied and why, so it can suggest an alternative rather than failing cryptically.",
           "On-Device Mode is checked before the permission prompt, so you are never asked for a permission a tool wasn't going to use."
@@ -344,6 +345,7 @@
         { "type": "ul", "items": [
           "No account, no tracking, no server-side logs.",
           "API keys are stored locally (IndexedDB) and never sent to GIA servers.",
+          "Android cloud backup is turned off, so API keys and chats are not copied into device backups. To move to a new phone, use Export in the Knowledge panel or the export command in Engine Room.",
           "Biometric lock: Enable fingerprint/face unlock in Settings → Privacy.",
           "Input guardrails block prompt injection and dangerous commands automatically.",
           "Security tools (security_scan, security_firewall, security_threat_intel) are built in.",
