@@ -56,30 +56,31 @@ jobs:
           rm -rf /tmp/gradle /tmp/gradle.zip
 
       - name: Restore persistent release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') }}
+          EXPECTED_CERT_SHA256: 4F9978FEFE74AE1A3FDD030E8F8255083CC1D558029CAE48FED618B8F5204604
         run: |
-          if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
-            # Decode the one, permanent signing keystore stored as a repo
-            # secret. Every prior release generated a brand-new throwaway
-            # keystore in this step (`keytool -genkey` with no persistence),
-            # so every single build was signed with a different certificate.
-            # Android refuses to install an APK as an *update* over an
-            # existing install unless the signing certificate matches — it
-            # doesn't error loudly, it just silently declines, which is
-            # exactly why "tap Install" produced a spinner that went nowhere
-            # and the app stayed on its old version no matter how many times
-            # this workflow ran. Reusing the same keystore every time is the
-            # actual fix; nothing about the app or updater code was wrong.
-            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+          # Android silently refuses to install an APK as an update over an existing
+          # install unless the signing certificate matches. Every release must
+          # therefore be signed with the one permanent keystore stored in the
+          # RELEASE_KEYSTORE_BASE64 secret, and a tag build must fail rather than fall
+          # back to a throwaway key or a keystore with a different certificate.
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
             echo "Using persistent release keystore from repo secret"
+            if [ "$IS_RELEASE" = "true" ]; then
+              bash scripts/ci/verify-release-keystore.sh android/app/release.keystore gia android "$EXPECTED_CERT_SHA256"
+            fi
+          elif [ "$IS_RELEASE" = "true" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 is not set. Refusing to build a release signed with a throwaway key."
+            exit 1
           else
-            # Fallback for forks/PRs that don't have access to the secret —
-            # generates a working but throwaway keystore so the build still
-            # succeeds. Real releases must never go out signed with this.
             keytool -genkey -v -keystore android/app/release.keystore \
               -alias gia -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass android -keypass android \
               -dname "CN=GIA App, OU=GIA, O=alpha1studio, L=Kumasi, ST=Ashanti, C=GH"
-            echo "::warning::No RELEASE_KEYSTORE_BASE64 secret available — used a throwaway keystore. This build must not be published as a real release."
+            echo "::warning::No RELEASE_KEYSTORE_BASE64 secret available, so this non-release build used a throwaway keystore. It must not be published."
           fi
 
       - name: Build debug APK
