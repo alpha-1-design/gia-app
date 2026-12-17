@@ -110,11 +110,12 @@ GIA is built on a **zero-trust, no-backend** architecture. Every protection is i
 
 | Measure | Status |
 |---------|--------|
-| ProGuard/R8 minification | ✅ Applied |
-| `android:exported="false"` on all non-launcher components | ✅ |
-| `allowBackup="false"` | ✅ Recommended |
-| `networkSecurityConfig` | ✅ XML-based domain allowlist |
-| Certificate Pinning | 🔜 Planned |
+| ProGuard/R8 minification | ❌ Off (`minifyEnabled false`). The code is open source, so there is little to hide, but shrinking would reduce APK size |
+| `android:exported="false"` on non-launcher components | ⚠️ Mostly. Exported: `MainActivity` (launcher), `GIAWidgetProvider` (the launcher must reach it), `GIAAccessibilityService` and `GIAVoiceInteractionService` (both guarded by the system-only `BIND_*` permissions Android requires) |
+| `allowBackup="false"` | ✅ Applied in 2.4.0.20 |
+| `networkSecurityConfig` | ❌ Not used. Cleartext HTTP is allowed so local servers such as Ollama and LM Studio, which usually speak plain HTTP, can be reached |
+| Release signing certificate | ✅ Pinned in CI. Tag builds fail unless the keystore matches the published fingerprint |
+| TLS certificate pinning | 🔜 Planned |
 
 ### Recommended `network_security_config.xml`
 
