@@ -1,5 +1,33 @@
 import '@testing-library/jest-dom';
 
+// jsdom normally exposes localStorage/sessionStorage, but some environments
+// (and worker isolates) leave them undefined. The app reads them at module
+// load, so provide a deterministic in-memory implementation before any test
+// imports a store or service.
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  const storage = {
+    get length() { return map.size; },
+    clear() { map.clear(); },
+    getItem(key: string) { return map.has(key) ? map.get(key)! : null; },
+    key(index: number) { return Array.from(map.keys())[index] ?? null; },
+    removeItem(key: string) { map.delete(key); },
+    setItem(key: string, value: string) { map.set(key, String(value)); },
+  };
+  return storage as Storage;
+}
+
+if (typeof window !== 'undefined') {
+  if (!window.localStorage) Object.defineProperty(window, 'localStorage', { value: createMemoryStorage(), configurable: true, writable: true });
+  if (!window.sessionStorage) Object.defineProperty(window, 'sessionStorage', { value: createMemoryStorage(), configurable: true, writable: true });
+}
+if (typeof globalThis !== 'undefined' && !globalThis.localStorage) {
+  Object.defineProperty(globalThis, 'localStorage', { value: createMemoryStorage(), configurable: true, writable: true });
+}
+if (typeof globalThis !== 'undefined' && !globalThis.sessionStorage) {
+  Object.defineProperty(globalThis, 'sessionStorage', { value: createMemoryStorage(), configurable: true, writable: true });
+}
+
 class MockIntersectionObserver {
   constructor() {}
   observe = vi.fn();

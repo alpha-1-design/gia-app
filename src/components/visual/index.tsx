@@ -32,7 +32,11 @@ const RenderVisualByType: React.FC<{ code: string; isStreaming?: boolean }> = ({
     // coming, so looping "Generating visualization..." forever is a lie.
     // Show the real reason instead once we know nothing more will arrive.
     if (isStreaming === false) {
-      return <ErrorVisual message={`This visualization didn't finish generating (the response was cut off before it could complete) — ${parsed.error}`} />;
+      const fix = () => {
+        const detail = `A visualization failed to render: ${parsed.error}. Re-emit a corrected \`\`\`visual block with valid JSON for the same type, fixing the problem. Reply with only the corrected block.\n\n\`\`\`visual\n${code}\n\`\`\``;
+        window.dispatchEvent(new CustomEvent('gia:send-message', { detail: detail }));
+      };
+      return <ErrorVisual message={`This visualization didn't finish generating (the response was cut off before it could complete) — ${parsed.error}`} onFix={fix} />;
     }
     return <VisualLoading />;
   }

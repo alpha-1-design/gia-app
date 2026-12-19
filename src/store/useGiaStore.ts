@@ -395,7 +395,6 @@ interface GiaState {
   responseCache: boolean;
   inputGuardrails: boolean;
   outputValidation: boolean;
-  smartFallback: boolean;
   multiProvider: boolean;
   hapticFeedback: boolean;
   fullScreenMode: boolean;
@@ -494,7 +493,6 @@ interface GiaState {
   setResponseCache: (enabled: boolean) => void;
   setInputGuardrails: (enabled: boolean) => void;
   setOutputValidation: (enabled: boolean) => void;
-  setSmartFallback: (enabled: boolean) => void;
   setMultiProvider: (enabled: boolean) => void;
   setHapticFeedback: (enabled: boolean) => void;
   setThinkingPhase: (phase: ThinkingPhase) => void;
@@ -674,7 +672,6 @@ export const useGiaStore = create<GiaState>()(
       responseCache: true,
       inputGuardrails: true,
       outputValidation: true,
-      smartFallback: true,
       multiProvider: false,
       hapticFeedback: true,
       thinkingPhase: 'idle',
@@ -907,7 +904,6 @@ export const useGiaStore = create<GiaState>()(
       setResponseCache: (enabled) => set({ responseCache: enabled }),
       setInputGuardrails: (enabled) => set({ inputGuardrails: enabled }),
       setOutputValidation: (enabled) => set({ outputValidation: enabled }),
-      setSmartFallback: (enabled) => set({ smartFallback: enabled }),
       setMultiProvider: (enabled) => set({ multiProvider: enabled }),
       setHapticFeedback: (enabled) => set({ hapticFeedback: enabled }),
       setThinkingPhase: (phase) => set({ thinkingPhase: phase }),
@@ -1450,7 +1446,6 @@ export const useGiaStore = create<GiaState>()(
         responseCache: s.responseCache,
         inputGuardrails: s.inputGuardrails,
         outputValidation: s.outputValidation,
-        smartFallback: s.smartFallback,
         multiProvider: s.multiProvider,
         hapticFeedback: s.hapticFeedback,
         customInstructions: s.customInstructions,

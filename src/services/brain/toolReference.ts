@@ -87,3 +87,37 @@ export function buildToolReferenceTable(): string {
 export function countModelTools(): number {
   return listModelTools().length;
 }
+
+/** Tools that are always sent, even in compact mode. */
+export const CORE_TOOL_IDS = new Set([
+  'get_environment_info',
+  'web_search',
+  'read_url',
+  'terminal_run',
+  'filesystem_read',
+  'filesystem_write',
+  'tool_search',
+]);
+
+export function buildCoreToolTable(): string {
+  const tools = listModelTools().filter((tool) => CORE_TOOL_IDS.has(tool.id));
+  if (tools.length === 0) {
+    return '| `_tools_` | Tool registry not ready — retry shortly | none |';
+  }
+  return tools
+    .map((tool) => `| \`${tool.id}\` | ${trimToolDescription(tool.description)} | ${toolArgNames(tool.schema)} |`)
+    .join('\n');
+}
+
+/**
+ * Compact reference for large registries: a small always-on table plus a
+ * discovery tool. Anthropic's guidance is 3-5 tools per request; beyond ~24
+ * tools the full table costs more context than the task needs.
+ */
+export function buildCompactToolReference(): string {
+  return `## Tool discovery
+Always available:
+${buildCoreToolTable()}
+
+Every other capability is hidden until you ask for it. Call \`tool_search\` with a plain description of what you need (e.g. "search the web", "read a file", "run a shell command", "send an email"). It returns the full definitions for the best matches; then call those tools directly with the documented ids and arguments. Do not guess tool ids or invent tools.`;
+}

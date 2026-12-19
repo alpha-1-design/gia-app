@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Brain, Repeat, Wifi, FileCheck, Users, Lock } from 'lucide-react';
+import { ShieldCheck, Brain, Wifi, FileCheck, Users, Lock } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGiaStore } from '../../store/useGiaStore';
 
@@ -39,7 +39,6 @@ export const ReliabilitySection: React.FC = () => {
     inputGuardrails, setInputGuardrails,
     outputValidation, setOutputValidation,
     responseCache, setResponseCache,
-    smartFallback, setSmartFallback,
     multiProvider, setMultiProvider,
     localSummarize, setLocalSummarize,
     onDeviceMode, setOnDeviceMode,
@@ -47,7 +46,6 @@ export const ReliabilitySection: React.FC = () => {
     inputGuardrails: s.inputGuardrails, setInputGuardrails: s.setInputGuardrails,
     outputValidation: s.outputValidation, setOutputValidation: s.setOutputValidation,
     responseCache: s.responseCache, setResponseCache: s.setResponseCache,
-    smartFallback: s.smartFallback, setSmartFallback: s.setSmartFallback,
     multiProvider: s.multiProvider, setMultiProvider: s.setMultiProvider,
     localSummarize: s.localSummarize, setLocalSummarize: s.setLocalSummarize,
     onDeviceMode: s.onDeviceMode, setOnDeviceMode: s.setOnDeviceMode,
@@ -70,12 +68,6 @@ export const ReliabilitySection: React.FC = () => {
           desc="Checks up to 3 cloud endpoints, skips unreachable providers, then synthesizes replies. Sends your prompt to connected providers; local AI is excluded."
           icon={<Users size={13} style={{ color: multiProvider ? '#34d399' : 'var(--gia-muted)' }} />}
           enabled={multiProvider} onToggle={setMultiProvider}
-        />
-        <ToggleRow
-          label="Smart Fallback"
-          desc="Auto-route to healthiest provider on failure"
-          icon={<Repeat size={13} style={{ color: smartFallback ? '#34d399' : 'var(--gia-muted)' }} />}
-          enabled={smartFallback} onToggle={setSmartFallback}
         />
         <ToggleRow
           label="Response Cache"

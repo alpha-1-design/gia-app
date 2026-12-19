@@ -25,8 +25,6 @@ const FEATURE_FLAG_LABELS: Record<string, { label: string; description: string }
 
 export const DeveloperSettings: React.FC = () => {
   const addNotification = useGiaStore(s => s.addNotification);
-  const smartFallback = useGiaStore(s => s.smartFallback);
-  const setSmartFallback = useGiaStore(s => s.setSmartFallback);
   const outputValidation = useGiaStore(s => s.outputValidation);
   const setOutputValidation = useGiaStore(s => s.setOutputValidation);
   const responseCache = useGiaStore(s => s.responseCache);
@@ -150,15 +148,6 @@ export const DeveloperSettings: React.FC = () => {
         <p className="text-[10px] uppercase tracking-wider font-medium flex items-center gap-1.5" style={{ color: 'var(--gia-muted)' }}>
           <Cpu size={11} /> Behaviour
         </p>
-
-        <Switch
-          checked={smartFallback}
-          onChange={setSmartFallback}
-          icon={<ShieldAlert size={11} />}
-          label="Smart Fallback"
-          description="When a provider fails, GIA automatically tries the next best available provider based on success history."
-          accentColor="#f59e0b"
-        />
 
         <Switch
           checked={outputValidation}

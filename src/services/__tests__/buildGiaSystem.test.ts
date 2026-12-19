@@ -92,6 +92,7 @@ vi.mock('../../config/gia-identity', () => ({
 
 const { buildGiaSystem } = await import('../buildGiaSystem');
 const { registerAllTools } = await import('../tools');
+const { toolSearchTool } = await import('../tools/toolSearch');
 
 describe('buildGiaSystem', () => {
   beforeAll(() => {
@@ -113,12 +114,19 @@ describe('buildGiaSystem', () => {
     expect(result).toContain('GIA');
   });
 
-  it('includes tool table generated from the registry', () => {
+  it('uses deferred tool discovery when the registry is large', () => {
     const result = buildGiaSystem();
+    expect(result).toContain('Tool discovery');
+    expect(result).toContain('tool_search');
     expect(result).toContain('web_search');
-    expect(result).toContain('terminal_run');
-    expect(result).toContain('email_send');
-    expect(result).toContain('sub_agent_call');
+    expect(result).not.toContain('| `email_send` |');
+  });
+
+  it('tool_search returns full definitions for a natural-language query', async () => {
+    const result = await toolSearchTool.execute({ query: 'list files in a directory', limit: 5 });
+    expect(result.success).toBe(true);
+    expect(result.content).toContain('###');
+    expect(result.content).toContain('Schema:');
   });
 
   it('keeps internal-only tools out of the tool table', () => {

@@ -50,7 +50,7 @@ class GiaBrain {
     let clarificationAttempts = 0;
     const sourcesAcc: string[] = [];
     const genStartTime = performance.now();
-    let carryOverText = '';
+    const carryOverText = '';
 
     while (iterations < maxIterations) {
       iterations++;
@@ -61,10 +61,11 @@ class GiaBrain {
       try {
         res = await ProviderService.callProvider(loopReq, effectiveProvider);
       } catch (e: unknown) {
-        const errorResult = await ErrorHandlingService.handleErrors(e, loopReq, effectiveProvider, finalModel, callStart, carryOverText, iterations, history);
-        res = errorResult.res;
-        carryOverText = errorResult.carryOverText;
-        if (!res) continue;
+        // No automatic retry/failover: ErrorHandlingService always throws a
+        // friendly error, which propagates to the UI so the person can retry
+        // or switch models manually.
+        await ErrorHandlingService.handleErrors(e, loopReq, effectiveProvider, finalModel, callStart, carryOverText, iterations, history);
+        throw e;
       }
 
       const text = res!.text;

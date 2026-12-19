@@ -15,7 +15,7 @@ import { providerRegistry } from './ProviderRegistry';
 import { appMapDigest } from './AppMap';
 import SkillsMarketplace from './SkillsMarketplace';
 import { useAgentStore } from '../store/useAgentStore';
-import { buildToolReferenceTable } from './brain/toolReference';
+import { buildToolReferenceTable, buildCompactToolReference, countModelTools } from './brain/toolReference';
 import { planDelegation } from './brain/delegationPlanner';
 
 let _cachedSystemContext = '';
@@ -147,12 +147,14 @@ Your current model (${activeCfg?.model || 'unknown'}) doesn't natively support t
     ? ''
     : '\n\n**Note:** Tools you use will be sent to the user for approval before execution. Propose the tool naturally, and it will be shown to the user for confirmation.';
 
-  const toolTable = supportsImageGen
-    ? buildToolReferenceTable()
-    : buildToolReferenceTable()
-        .split('\n')
-        .filter((line) => !line.includes('| `image_generation` |'))
-        .join('\n');
+  const toolTable = countModelTools() > 24
+    ? buildCompactToolReference()
+    : supportsImageGen
+      ? buildToolReferenceTable()
+      : buildToolReferenceTable()
+          .split('\n')
+          .filter((line) => !line.includes('| `image_generation` |'))
+          .join('\n');
 
   return `## Tools you can use
 Call a tool by writing a fenced code block with **valid JSON only**:

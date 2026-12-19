@@ -248,7 +248,6 @@ export function processSlashCommand(input: string): SlashCommandResult {
       if (state.handsOff) features.push('⚡ Hands-Off');
       if (state.localVision) features.push('👁️ Local Vision');
       if (state.multiProvider) features.push('🤝 Multi-Provider');
-      if (state.smartFallback) features.push('🔄 Smart Fallback');
       if (state.hapticFeedback) features.push('📳 Haptic');
 
       return {

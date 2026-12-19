@@ -44,9 +44,19 @@ export const VisualCard: React.FC<VisualCardProps> = ({ title, expanded, onToggl
   </div>
 );
 
-export const ErrorVisual: React.FC<{ message: string }> = ({ message }) => (
+export const ErrorVisual: React.FC<{ message: string; onFix?: () => void; fixLabel?: string }> = ({ message, onFix, fixLabel }) => (
   <div className="my-3 p-3 rounded-xl text-[11px]" style={{ background: 'rgba(239,68,68,0.08)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
-    {message}
+    <div>{message}</div>
+    {onFix && (
+      <button
+        type="button"
+        onClick={onFix}
+        className="mt-2 px-2.5 py-1 rounded-lg font-medium"
+        style={{ background: 'rgba(248,113,113,0.16)', color: '#fca5a5', border: '1px solid rgba(248,113,113,0.35)' }}
+      >
+        {fixLabel || 'Ask GIA to fix this visualization'}
+      </button>
+    )}
   </div>
 );
 
