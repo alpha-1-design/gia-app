@@ -14,7 +14,7 @@ describe('WorkingIndicator', () => {
     expect(document.querySelector('[data-indicator="caret"]')).toBeTruthy();
   });
 
-  it.each(['pulse', 'bars', 'spinner'] as const)('renders the %s indicator', style => {
+  it.each(['pulse', 'bars', 'spinner', 'dots', 'ellipsis', 'orbit', 'flip'] as const)('renders the %s indicator', style => {
     useGiaStore.setState({ workingIndicator: style });
     render(<WorkingIndicator phase="coding" />);
     expect(screen.getByText('Writing code')).toBeInTheDocument();
@@ -23,6 +23,13 @@ describe('WorkingIndicator', () => {
 });
 
 describe('AppearancePage', () => {
+  it('offers eight working indicators', () => {
+    render(<AppearancePage onBack={() => {}} />);
+    for (const label of ['Caret', 'Pulse', 'Bars', 'Spinner', 'Dots', 'Ellipsis', 'Orbit', 'Flip']) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+  });
+
   it('switches the working indicator and font', () => {
     render(<AppearancePage onBack={() => {}} />);
     fireEvent.click(screen.getByText('Spinner'));

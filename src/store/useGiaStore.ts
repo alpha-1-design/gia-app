@@ -424,8 +424,16 @@ interface GiaState {
   reduceMotion: boolean;
   setReduceMotion: (v: boolean) => void;
   /** Working/loading animation while a reply streams. */
-  workingIndicator: 'caret' | 'pulse' | 'bars' | 'spinner';
-  setWorkingIndicator: (v: 'caret' | 'pulse' | 'bars' | 'spinner') => void;
+  workingIndicator:
+    | 'caret'
+    | 'pulse'
+    | 'bars'
+    | 'spinner'
+    | 'dots'
+    | 'ellipsis'
+    | 'orbit'
+    | 'flip';
+  setWorkingIndicator: (v: 'caret' | 'pulse' | 'bars' | 'spinner' | 'dots' | 'ellipsis' | 'orbit' | 'flip') => void;
   /** Interface typeface. */
   fontFamily: 'dm-sans' | 'inter' | 'system' | 'serif' | 'mono';
   setFontFamily: (v: 'dm-sans' | 'inter' | 'system' | 'serif' | 'mono') => void;

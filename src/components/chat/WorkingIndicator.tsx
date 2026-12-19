@@ -2,7 +2,15 @@ import { useGiaStore } from '../../store/useGiaStore';
 import { TOOL_META } from '../turn/toolMeta';
 import { statusLabel, type ThinkingPhase } from '../ThinkingStatus';
 
-export type WorkingIndicatorStyle = 'caret' | 'pulse' | 'bars' | 'spinner';
+export type WorkingIndicatorStyle =
+  | 'caret'
+  | 'pulse'
+  | 'bars'
+  | 'spinner'
+  | 'dots'
+  | 'ellipsis'
+  | 'orbit'
+  | 'flip';
 
 const SHIMMER: React.CSSProperties = {
   backgroundImage: 'linear-gradient(90deg, #a1a1aa 0%, #fafafa 45%, #a1a1aa 90%)',
@@ -31,6 +39,31 @@ function Icon({ style }: { style: WorkingIndicatorStyle }) {
       );
     case 'spinner':
       return <span data-indicator="spinner" className="w-3 h-3 rounded-full border-2 border-zinc-400 border-t-transparent animate-spin" aria-hidden />;
+    case 'dots':
+      return (
+        <span data-indicator="dots" className="flex gap-1" aria-hidden>
+          {[0, 1, 2].map(i => (
+            <span key={i} className="w-1 h-1 rounded-full bg-current animate-bounce" style={{ animationDelay: `${i * 120}ms` }} />
+          ))}
+        </span>
+      );
+    case 'ellipsis':
+      return (
+        <span data-indicator="ellipsis" className="flex gap-1" aria-hidden>
+          {[0, 1, 2].map(i => (
+            <span key={i} className="w-1 h-1 rounded-full bg-current animate-pulse" style={{ animationDelay: `${i * 180}ms` }} />
+          ))}
+        </span>
+      );
+    case 'orbit':
+      return (
+        <span data-indicator="orbit" className="relative flex h-3 w-3 items-center justify-center" aria-hidden>
+          <span className="absolute inset-0 rounded-full border border-dashed border-current animate-spin" />
+          <span className="h-1 w-1 rounded-full bg-current" />
+        </span>
+      );
+    case 'flip':
+      return <span data-indicator="flip" className="h-2.5 w-2.5 rounded-sm bg-current animate-spin" style={{ animationDuration: '1.4s' }} aria-hidden />;
     case 'caret':
     default:
       return <span data-indicator="caret" className="stream-cursor" aria-hidden>▋</span>;

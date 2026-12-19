@@ -3,7 +3,15 @@ import { Activity, Check, Type } from 'lucide-react';
 import { useGiaStore } from '../../store/useGiaStore';
 import { SubPageHeader } from './SubPageHeader';
 
-type IndicatorStyle = 'caret' | 'pulse' | 'bars' | 'spinner';
+type IndicatorStyle =
+  | 'caret'
+  | 'pulse'
+  | 'bars'
+  | 'spinner'
+  | 'dots'
+  | 'ellipsis'
+  | 'orbit'
+  | 'flip';
 type FontChoice = 'dm-sans' | 'inter' | 'system' | 'serif' | 'mono';
 
 const INDICATORS: { id: IndicatorStyle; label: string; desc: string; preview: React.ReactNode }[] = [
@@ -36,6 +44,47 @@ const INDICATORS: { id: IndicatorStyle; label: string; desc: string; preview: Re
     label: 'Spinner',
     desc: 'Minimal rotating ring',
     preview: <span className="w-3 h-3 rounded-full border-2 border-zinc-400 border-t-transparent animate-spin" />,
+  },
+  {
+    id: 'dots',
+    label: 'Dots',
+    desc: 'Three bouncing dots',
+    preview: (
+      <span className="flex gap-1">
+        {[0, 1, 2].map(i => (
+          <span key={i} className="w-1 h-1 rounded-full bg-current animate-bounce" style={{ animationDelay: `${i * 120}ms` }} />
+        ))}
+      </span>
+    ),
+  },
+  {
+    id: 'ellipsis',
+    label: 'Ellipsis',
+    desc: 'Dots fading in sequence',
+    preview: (
+      <span className="flex gap-1">
+        {[0, 1, 2].map(i => (
+          <span key={i} className="w-1 h-1 rounded-full bg-current animate-pulse" style={{ animationDelay: `${i * 180}ms` }} />
+        ))}
+      </span>
+    ),
+  },
+  {
+    id: 'orbit',
+    label: 'Orbit',
+    desc: 'Ring orbiting a core',
+    preview: (
+      <span className="relative flex h-3 w-3 items-center justify-center">
+        <span className="absolute inset-0 rounded-full border border-dashed border-current animate-spin" />
+        <span className="h-1 w-1 rounded-full bg-current" />
+      </span>
+    ),
+  },
+  {
+    id: 'flip',
+    label: 'Flip',
+    desc: 'A small tile flipping',
+    preview: <span className="h-2.5 w-2.5 rounded-sm bg-current animate-spin" style={{ animationDuration: '1.4s' }} />,
   },
 ];
 
