@@ -91,3 +91,18 @@ describe('TurnTrace', () => {
     expect(screen.getByText('Older reasoning text.')).toBeInTheDocument();
   });
 });
+
+  it('shows captured reasoning even when the trace also has tool segments', () => {
+    render(
+      <TurnTrace
+        segments={[page('https://example.com')]}
+        thoughts="I compared the two docs before answering."
+        isLive={false}
+        startedAt={START}
+        durationMs={1200}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thinking' }));
+    expect(screen.getByText('I compared the two docs before answering.')).toBeInTheDocument();
+  });

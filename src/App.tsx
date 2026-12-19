@@ -197,6 +197,10 @@ const App: React.FC = () => {
     let cancelled = false;
     (async () => {
       try {
+        // Tools register lazily after mount; register them before measuring
+        // so the first-run summary reports the real count instead of 0.
+        const { registerAllTools } = await import('./services/tools');
+        registerAllTools();
         const report = await runDiagnostics();
         if (cancelled || !report) return;
         const { batteryLevel, storageFree, networkStatus } = report.system;

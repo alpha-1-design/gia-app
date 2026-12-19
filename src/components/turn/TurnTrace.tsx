@@ -71,7 +71,7 @@ export const TurnTrace: React.FC<TurnTraceProps> = ({
   const trail = useMemo(() => segments.filter(segment => segment.type !== 'text'), [segments]);
   const groups = useMemo(() => buildTrace(trail), [trail]);
   const thinking = useMemo(
-    () => collectThinking(trail) || (trail.length === 0 ? thoughts.trim() : ''),
+    () => collectThinking(trail) || thoughts.trim(),
     [trail, thoughts],
   );
   const running = groups.find(group => group.running);
