@@ -151,12 +151,13 @@ const ModuleView: React.FC = () => {
 
 
 const App: React.FC = () => {
-  const { setModule, showTerminal, setShowTerminal, notifications, clearNotification, theme, reduceMotion, addNotification, autoStartWakeWord, fullScreenMode } = useGiaStore(useShallow(s => ({
+  const { setModule, showTerminal, setShowTerminal, notifications, clearNotification, theme, reduceMotion, fontFamily, addNotification, autoStartWakeWord, fullScreenMode } = useGiaStore(useShallow(s => ({
       setModule: s.setModule,
       showTerminal: s.showTerminal, setShowTerminal: s.setShowTerminal,
       notifications: s.notifications, clearNotification: s.clearNotification,
       theme: s.theme,
       reduceMotion: s.reduceMotion,
+      fontFamily: s.fontFamily,
       addNotification: s.addNotification,
       autoStartWakeWord: s.autoStartWakeWord,
       fullScreenMode: s.fullScreenMode,
@@ -450,6 +451,11 @@ const App: React.FC = () => {
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, [theme]);
+
+  // Interface typeface — applied on <html> so inherited text uses it.
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.setAttribute('data-font', fontFamily);
+  }, [fontFamily]);
 
   // Reduce motion — apply on mount and whenever the setting changes so it
   // takes effect immediately, not just after the setter that flips it runs.

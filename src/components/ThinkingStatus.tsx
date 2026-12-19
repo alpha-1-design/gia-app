@@ -58,6 +58,8 @@ const TOOL_LABELS: Record<string, string> = {
   create_pdf: 'Creating a PDF',
 };
 
+import { WorkingIndicator } from './chat/WorkingIndicator';
+
 // Shared with the streaming cursor. Not a component.
 // eslint-disable-next-line react-refresh/only-export-components
 export function statusLabel(phase?: ThinkingPhase, toolName?: string | null): string {
@@ -69,7 +71,6 @@ export function statusLabel(phase?: ThinkingPhase, toolName?: string | null): st
 
 /** One stable line. The label does not rotate, fade per letter, or change color mid-thought. */
 export function ThinkingStatus({ phase, toolName, onTap }: { phase?: ThinkingPhase; toolName?: string | null; onTap?: () => void }) {
-  const label = statusLabel(phase, toolName);
   return (
     <div
       onClick={onTap}
@@ -77,20 +78,7 @@ export function ThinkingStatus({ phase, toolName, onTap }: { phase?: ThinkingPha
       className="inline-flex items-center gap-2 py-1"
       style={{ cursor: onTap ? 'pointer' : 'default' }}
     >
-      <span className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse" style={{ background: '#e4e4e7' }} />
-      <span
-        className="text-[13px] font-medium"
-        style={{
-          backgroundImage: 'linear-gradient(90deg, #a1a1aa 0%, #fafafa 45%, #a1a1aa 90%)',
-          backgroundSize: '200% 100%',
-          WebkitBackgroundClip: 'text',
-          backgroundClip: 'text',
-          color: 'transparent',
-          animation: 'shimmer 2.8s linear infinite',
-        }}
-      >
-        {label}
-      </span>
+      <WorkingIndicator phase={phase} currentTool={toolName} />
     </div>
   );
 }

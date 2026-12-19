@@ -25,6 +25,8 @@
   --gia-accent-rgb:  168, 85, 247;
   --gia-accent-dim:  rgba(168, 85, 247, 0.15);
   --gia-accent-glow: rgba(168, 85, 247, 0.3);
+  /* Interface typeface; overridden per user choice on <html> via data-font */
+  --gia-font: 'DM Sans', system-ui, -apple-system, sans-serif;
 
   /* Module accent colors */
   --mod-chat:     168, 85, 247;   /* violet */
@@ -498,12 +500,18 @@ html, body, #root {
 body {
   background: var(--gia-bg);
   color: var(--gia-text);
-  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  font-family: var(--gia-font);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   letter-spacing: -0.015em;
   line-height: 1.5;
 }
+
+/* Font choices — set on <html> by the Appearance settings */
+html[data-font="inter"]  { --gia-font: 'Inter', system-ui, -apple-system, sans-serif; }
+html[data-font="system"] { --gia-font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+html[data-font="serif"]  { --gia-font: Georgia, 'Times New Roman', 'Noto Serif', serif; }
+html[data-font="mono"]   { --gia-font: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
 
 /* Safe area insets for notched phones */
 #root {

@@ -423,6 +423,12 @@ interface GiaState {
   theme: 'dark' | 'light' | 'system' | 'obsidian-aurora';
   reduceMotion: boolean;
   setReduceMotion: (v: boolean) => void;
+  /** Working/loading animation while a reply streams. */
+  workingIndicator: 'caret' | 'pulse' | 'bars' | 'spinner';
+  setWorkingIndicator: (v: 'caret' | 'pulse' | 'bars' | 'spinner') => void;
+  /** Interface typeface. */
+  fontFamily: 'dm-sans' | 'inter' | 'system' | 'serif' | 'mono';
+  setFontFamily: (v: 'dm-sans' | 'inter' | 'system' | 'serif' | 'mono') => void;
   hiddenModules: Module[];
   setModuleHidden: (id: Module, hidden: boolean) => void;
   connectionStatus: 'online' | 'offline';
@@ -694,6 +700,8 @@ export const useGiaStore = create<GiaState>()(
       customInstructions: (() => { try { return localStorage.getItem('gia-custom-instructions') || ''; } catch { return ''; } })(),
       pinnedMemories: (() => { try { return JSON.parse(localStorage.getItem('gia-pinned-memories') || '[]'); } catch { return []; } })(),
       theme: 'obsidian-aurora',
+      workingIndicator: 'caret',
+      fontFamily: 'dm-sans',
       reduceMotion: prefOrDefault('gia-reduce-motion', appConfig.ui.reduceMotionDefault),
       hiddenModules: [],
       connectionStatus: navigator.onLine ? 'online' : 'offline',
@@ -1289,6 +1297,8 @@ export const useGiaStore = create<GiaState>()(
         }
         set({ reduceMotion: v });
       },
+      setWorkingIndicator: (workingIndicator) => set({ workingIndicator }),
+      setFontFamily: (fontFamily) => set({ fontFamily }),
       setModuleHidden: (id, hidden) => {
         // Settings and Chat are never hideable: Settings is the only way
         // back to this toggle, and Chat is the app's primary surface and
@@ -1450,6 +1460,8 @@ export const useGiaStore = create<GiaState>()(
         hapticFeedback: s.hapticFeedback,
         customInstructions: s.customInstructions,
         theme: s.theme,
+        workingIndicator: s.workingIndicator,
+        fontFamily: s.fontFamily,
         legalAcceptedVersion: s.legalAcceptedVersion,
         buildStyleId: s.buildStyleId,
         reduceMotion: s.reduceMotion,
