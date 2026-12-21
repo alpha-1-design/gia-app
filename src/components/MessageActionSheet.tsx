@@ -55,6 +55,7 @@ export const MessageActionSheet: React.FC<MessageActionSheetProps> = ({
           <Btn icon={Copy} label="Copy" onClick={() => { onCopy(msg.id, msg.content); onClose(); }} />
           <Btn icon={Maximize} label="Expand" onClick={() => { onExpand(msg.id); }} />
           <Btn icon={RotateCcw} label="Retry" onClick={() => { onRetry(msg.id); onClose(); }} />
+          <Btn icon={RotateCcw} label="Regenerate" onClick={() => { onRetry(msg.id); onClose(); }} />
           <Btn icon={Play} label="Continue" onClick={() => { onContinue(msg.id); onClose(); }} />
           <Btn icon={ThumbsUp} label="" ariaLabel="Good response" onClick={() => onReact('up')} active={reaction === 'up'} />
           <Btn icon={ThumbsDown} label="" ariaLabel="Bad response" onClick={() => onReact('down')} active={reaction === 'down'} />
