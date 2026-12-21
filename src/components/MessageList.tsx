@@ -17,6 +17,7 @@ import MessageFullScreen from './MessageFullScreen';
 import { ChatSkeleton } from './feedback';
 import { resolveAgentColor, resolveAgentIcon } from '../utils/agentIcons';
 import ToolTray from './ToolTray';
+import { cleanThinking } from './turn/cleanThinking';
 import InlineToolCalls from './InlineToolCalls';
 import ProtocolApprovalCard from './ProtocolCard';
 import { useProtocolStore } from '../store/useProtocolStore';
@@ -202,12 +203,12 @@ const MessageRow = memo<MessageRowProps>(({
     [myProtocols],
   );
 
-  const thoughts = liveThought ?? msg.thoughts ?? '';
+  const thoughts = cleanThinking(liveThought ?? msg.thoughts ?? '');
   const segs = liveSegs ?? msg.segments;
   const trail = useMemo(() => (segs ?? []).filter(segment => segment.type !== 'text'), [segs]);
   const hasTrail = trail.length > 0;
   const job = useMemo(() => extractJobPlan(segs ?? [], msg.content), [segs, msg.content]);
-  const displayContent = hasTrail ? job.body : msg.content;
+  const displayContent = cleanThinking(hasTrail ? job.body : msg.content);
   const recordedDuration = responseTimesRef.current[msg.id] ?? 0;
   const fallbackDuration = trail.length > 0
     ? Math.max(...trail.map(segment => segment.startedAt)) - msg.timestamp
