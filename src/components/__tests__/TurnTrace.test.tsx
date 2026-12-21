@@ -106,3 +106,19 @@ describe('TurnTrace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Thinking' }));
     expect(screen.getByText('I compared the two docs before answering.')).toBeInTheDocument();
   });
+
+  it('strips reasoning tags from displayed thoughts', () => {
+    render(
+      <TurnTrace
+        segments={[page('https://example.com')]}
+        thoughts={'<thinking>I compared the docs.</thinking>'}
+        isLive={false}
+        startedAt={START}
+        durationMs={1000}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thinking' }));
+    expect(screen.getByText('I compared the docs.')).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('<thinking>');
+  });

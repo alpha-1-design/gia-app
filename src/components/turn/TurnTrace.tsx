@@ -5,6 +5,7 @@ import type { OrbState } from 'thinking-orbs';
 import { useGiaStore } from '../../store/useGiaStore';
 import type { MessageSegment } from '../../store/useGiaStore';
 import { buildTrace, collectThinking, formatJobDuration } from './buildTrace';
+import { cleanThinking } from '../ThinkingStatus';
 import { TOOL_META, toolColor, toolIcon } from './toolMeta';
 
 const PHASE_LABEL: Record<string, string> = {
@@ -237,7 +238,7 @@ export const TurnTrace: React.FC<TurnTraceProps> = ({
               className="mt-1.5 max-h-56 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed"
               style={{ color: 'var(--gia-muted)' }}
             >
-              {thinking}
+              {cleanThinking(thinking)}
             </div>
           ) : null}
         </div>

@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 export type ThinkingPhase =
   | 'gathering'
   | 'analyzing'
@@ -61,7 +62,16 @@ const TOOL_LABELS: Record<string, string> = {
 import { WorkingIndicator } from './chat/WorkingIndicator';
 
 // Shared with the streaming cursor. Not a component.
-// eslint-disable-next-line react-refresh/only-export-components
+/** Strips any reasoning tags that leak through streaming/parsers. */
+export function cleanThinking(text: string | undefined | null): string {
+  if (!text) return '';
+  return text
+    .replace(/<\/?thinking>/gi, '')
+    .replace(/<\/?response>/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function statusLabel(phase?: ThinkingPhase, toolName?: string | null): string {
   if (toolName && TOOL_LABELS[toolName]) return TOOL_LABELS[toolName];
   if (toolName) return toolName.replace(/_/g, ' ');
