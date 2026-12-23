@@ -20,6 +20,7 @@ import { SystemPage } from '../components/settings/SystemPage';
 import { AppearancePage } from '../components/settings/AppearancePage';
 import { PermissionsPage } from '../components/settings/PermissionsPage';
 import { LocalAIPage } from '../components/settings/LocalAIPage';
+import { CustomProvidersPage } from '../components/settings/CustomProvidersPage';
 import { UnimindPage } from '../components/settings/UnimindPage';
 import { AppExtensionsPage } from '../components/settings/AppExtensionsPage';
 import { AboutPage } from '../components/settings/AboutPage';
@@ -37,12 +38,13 @@ import { APP_VERSION } from '../config/version';
 import { getProviderCapabilities, CAPABILITY_LABELS } from '../services/providers/capabilities';
 import type { ProviderCapabilities } from '../services/providers/capabilities';
 
-type SettingsPage = 'main' | 'capabilities' | 'profile-identity' | 'connections' | 'system' | 'appearance' | 'permissions' | 'local-ai' | 'app-extensions' | 'about' | 'dashboard' | 'neura' | 'nexus' | 'mical' | 'skills-marketplace' | 'sandbox' | 'mcp' | 'knowledge' | 'terminal' | 'unimind';
+type SettingsPage = 'main' | 'capabilities' | 'profile-identity' | 'connections' | 'providers' | 'system' | 'appearance' | 'permissions' | 'local-ai' | 'app-extensions' | 'about' | 'dashboard' | 'neura' | 'nexus' | 'mical' | 'skills-marketplace' | 'sandbox' | 'mcp' | 'knowledge' | 'terminal' | 'unimind';
 
 const CATEGORIES: { id: SettingsPage; icon: React.ReactNode; label: string; desc: string; sections: string; color: string }[] = [
   { id: 'capabilities', icon: <Activity size={20} />, label: 'GIA Capabilities', desc: 'See what GIA can use on this phone right now', sections: 'Live device inventory', color: '#06b6d4' },
   { id: 'profile-identity', icon: <UserCircle size={20} />, label: 'Profile & Identity', desc: 'Your profile, GIA identity, skills, memory & brain export', sections: '5 sections', color: '#a855f7' },
   { id: 'connections', icon: <PlugZap size={20} />, label: 'Connections', desc: 'API connectors, social media, gateway, browser & search', sections: '5 sections', color: '#f59e0b' },
+  { id: 'providers', icon: <Cpu size={20} />, label: 'Custom AI Providers', desc: 'Add your own OpenAI-compatible endpoint and API key', sections: '1 section', color: '#3b82f6' },
   { id: 'mcp', icon: <Globe size={20} />, label: 'MCP Servers', desc: 'Model Context Protocol servers — tools, data sources & OAuth', sections: 'Server management', color: '#a855f7' },
   { id: 'knowledge', icon: <Brain size={20} />, label: 'Knowledge Base', desc: 'Upload & index documents for semantic search & RAG', sections: 'Document management', color: '#10b981' },
   { id: 'system', icon: <Battery size={20} />, label: 'System & Performance', desc: 'Security, code execution, voice, power & reliability', sections: '7 sections', color: '#34d399' },
@@ -66,6 +68,7 @@ const SETTING_INDEX: { page: SettingsPage; title: string; path: string; keywords
   { page: 'system', title: 'Tool approvals', path: 'System & Performance · Protocols', keywords: 'approval permission confirm delete command gate', color: '#34d399' },
   { page: 'appearance', title: 'Working indicator & font', path: 'Appearance', keywords: 'loading spinner indicator font typeface text style appearance', color: '#a855f7' },
   { page: 'connections', title: 'Connectors & API keys', path: 'Connections', keywords: 'api key token github supabase firebase email google services social gateway browser search', color: '#f59e0b' },
+  { page: 'providers', title: 'Custom AI providers', path: 'Custom AI Providers', keywords: 'custom openai compatible endpoint api key base url model provider', color: '#3b82f6' },
   { page: 'mcp', title: 'MCP servers', path: 'MCP Servers', keywords: 'model context protocol tools data source oauth server', color: '#a855f7' },
   { page: 'knowledge', title: 'Knowledge base', path: 'Knowledge Base', keywords: 'rag documents upload index semantic search memory', color: '#10b981' },
   { page: 'permissions', title: 'App permissions', path: 'Permissions', keywords: 'camera location contacts sms microphone notification access', color: '#f87171' },
@@ -171,6 +174,7 @@ const SettingsModule: React.FC = () => {
     }} />);
   }
   if (settingsPage === 'connections') return sub('Connections', <ConnectionsPage onBack={() => setSettingsPage('main')} />);
+  if (settingsPage === 'providers') return sub('Custom AI Providers', <CustomProvidersPage onBack={() => setSettingsPage('main')} />);
   if (settingsPage === 'system') return sub('System & Performance', <SystemPage onBack={() => setSettingsPage('main')} />);
   if (settingsPage === 'appearance') return sub('Appearance', <AppearancePage onBack={() => setSettingsPage('main')} />);
   if (settingsPage === 'permissions') return sub('Permissions', <PermissionsPage onBack={() => setSettingsPage('main')} />);

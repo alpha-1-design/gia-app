@@ -348,6 +348,16 @@ class ProviderRegistry {
     return this.providers.get(id)?.apiKeyUrl;
   }
 
+  /** Register or replace a provider definition (used for custom providers). */
+  registerProvider(def: ProviderDef): void {
+    this.providers.set(def.id, def);
+  }
+
+  /** Remove a provider definition (used when a custom provider is deleted). */
+  removeProvider(id: string): void {
+    this.providers.delete(id);
+  }
+
   /** Resolve an id or alias to a full provider id, or return the input unchanged if not found. */
   resolveAlias(s: string): string {
     // Direct match

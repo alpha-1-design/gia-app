@@ -97,6 +97,7 @@ export async function callOpenAICompat(req: BrainRequest, ctx: BrainContext): Pr
     }
   }
   const headers: Record<string, string> = {
+    ...(definition?.headers || {}),
     'Authorization': `Bearer ${config.apiKey}`,
     'Content-Type': 'application/json',
   };

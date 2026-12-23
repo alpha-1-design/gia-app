@@ -131,3 +131,29 @@ export function getAllProvidersWithCustom(): ProviderDef[] {
 
   return [...builtIn, ...customs];
 }
+
+/**
+ * Mirror custom providers into the built-in registry so provider loading,
+ * model fetching, labels, health checks, and chat calls can resolve them.
+ * Call this after custom providers are added, updated, or removed.
+ */
+export function syncCustomProvidersToRegistry(
+  customProviders: CustomProvider[] = useCustomProviderStore.getState().customProviders,
+): void {
+  for (const cp of customProviders) {
+    providerRegistry.registerProvider({
+      id: cp.id,
+      label: cp.name,
+      baseUrl: cp.baseUrl.replace(/\/+$/, ''),
+      defaultModel: '',
+      needsApiKey: !!cp.apiKey,
+      listingType: 'openai',
+      headers: cp.headers,
+    });
+  }
+}
+
+/** Remove provider definitions for custom providers that no longer exist. */
+export function removeCustomProvidersFromRegistry(ids: string[]): void {
+  for (const id of ids) providerRegistry.removeProvider(id);
+}

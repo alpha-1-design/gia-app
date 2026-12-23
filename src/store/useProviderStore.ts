@@ -5,6 +5,8 @@ import { idbStorageWriteThrough } from './idb-storage';
 import { providerRegistry } from '../services/ProviderRegistry';
 import { corsProxy } from '../services/CorsProxy';
 import { loadModelsDevCatalog } from '../services/ModelsDevCatalog';
+import { useCustomProviderStore } from '../services/providers/customProviders';
+import { syncCustomProvidersToRegistry } from '../services/providers/customProviders';
 
 export type ProviderType = string;
 
@@ -99,18 +101,23 @@ export const useProviderStore = create<GiaProviderState>()(
       pendingTasks: [],
 
       loadProviders: async () => {
+        const customProviders = useCustomProviderStore.getState().customProviders;
+        syncCustomProvidersToRegistry(customProviders);
+        const customIds = new Set(customProviders.map((cp) => cp.id));
         await providerRegistry.ensureLoaded();
-        const ids = providerRegistry.getAllIds();
+        const ids = Array.from(new Set([...providerRegistry.getAllIds(), ...customIds]));
         set((s) => {
           const providers = { ...s.providers };
           const availableModels = { ...s.availableModels };
           for (const id of ids) {
             if (!providers[id]) {
+              const def = providerRegistry.getProvider(id);
+              const cp = customProviders.find((p) => p.id === id);
               providers[id] = {
-                apiKey: '',
-                model: providerRegistry.getDefaultModel(id),
-                enabled: providerRegistry.getProvider(id)?.defaultEnabled ?? false,
-                baseUrl: providerRegistry.getProvider(id)?.baseUrl,
+                apiKey: cp?.apiKey ?? '',
+                model: def?.defaultModel || providerRegistry.getDefaultModel(id),
+                enabled: cp ? true : (def?.defaultEnabled ?? false),
+                baseUrl: cp?.baseUrl || def?.baseUrl,
                 createdAt: Date.now(),
                 updatedAt: Date.now(),
               };
@@ -122,9 +129,10 @@ export const useProviderStore = create<GiaProviderState>()(
               availableModels[id] = providerRegistry.getModels(id);
             }
           }
-          // Remove stale providers that no longer exist
+          // Remove stale providers that no longer exist, but never remove a
+          // custom provider just because its definition is temporarily absent.
           for (const key of Object.keys(providers)) {
-            if (!ids.includes(key)) {
+            if (!ids.includes(key) && !customIds.has(key)) {
               delete providers[key];
               delete availableModels[key];
             }

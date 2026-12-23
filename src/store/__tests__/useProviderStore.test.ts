@@ -25,13 +25,18 @@ vi.mock('../../services/ProviderRegistry', () => ({
     ensureLoaded: vi.fn(async () => {}),
     getAllIds: vi.fn(() => Object.keys(mockProviders)),
     getProvider: vi.fn((id: string) => {
+      if (id === 'custom-test') {
+        return { id, name: 'Test Custom', needsApiKey: true, baseUrl: 'https://api.example.test/v1', defaultModel: 'custom-model', listingType: 'openai', headers: {} };
+      }
       const p = mockProviders[id];
       return p ? { id: p.id, name: p.name, needsApiKey: p.needsApiKey, baseUrl: p.baseUrl, defaultEnabled: p.defaultEnabled, listingType: p.listingType ?? 'openai', headers: {} } : undefined;
     }),
     getModels: vi.fn((id: string) => (mockProviders[id]?.models || []).map(m => ({ ...m, tools: true, vision: false }))),
-    getDefaultModel: vi.fn((id: string) => mockProviders[id]?.models[0]?.id || ''),
-    getNeedsApiKey: vi.fn((id: string) => mockProviders[id]?.needsApiKey ?? true),
+    getDefaultModel: vi.fn((id: string) => id === 'custom-test' ? 'custom-model' : (mockProviders[id]?.models[0]?.id || '')),
+    getNeedsApiKey: vi.fn((id: string) => id === 'custom-test' ? true : (mockProviders[id]?.needsApiKey ?? true)),
     applyCatalog: vi.fn(() => ['openai']),
+    registerProvider: vi.fn(),
+    removeProvider: vi.fn(),
   },
 }));
 
@@ -51,6 +56,7 @@ vi.mock('../../utils/logger', () => ({
 }));
 
 const { useProviderStore } = await import('../useProviderStore');
+const { useCustomProviderStore } = await import('../../services/providers/customProviders');
 
 describe('useProviderStore', () => {
   beforeEach(async () => {
@@ -61,6 +67,7 @@ describe('useProviderStore', () => {
       initialised: false,
       pendingTasks: [],
     });
+    useCustomProviderStore.setState({ customProviders: [] });
   });
 
   describe('loadProviders', () => {
@@ -73,6 +80,30 @@ describe('useProviderStore', () => {
       expect(state.providers.openai.apiKey).toBe('');
       expect(state.providers.openai.model).toBe('gpt-4o');
       expect(state.providers.openai.enabled).toBe(false);
+    });
+
+    it('creates a provider config for a new custom provider on load', async () => {
+      useCustomProviderStore.setState({
+        customProviders: [{
+          id: 'custom-test',
+          name: 'Test Custom',
+          baseUrl: 'https://api.example.test/v1',
+          apiKey: 'secret-key',
+          modelListEndpoint: '/v1/models',
+          modelRegex: '',
+          headers: {},
+          capabilities: [],
+        }],
+      });
+
+      await useProviderStore.getState().loadProviders();
+      const cfg = useProviderStore.getState().providers['custom-test'];
+      expect(cfg).toMatchObject({
+        apiKey: 'secret-key',
+        model: 'custom-model',
+        enabled: true,
+        baseUrl: 'https://api.example.test/v1',
+      });
     });
 
     it('defaults to the keyless free provider when no API key is configured', async () => {

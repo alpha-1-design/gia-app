@@ -24,7 +24,7 @@ import GiaIntroMark from './GiaIntroMark';
 import { providerRegistry } from '../services/ProviderRegistry';
 import { useProviderStore, type ModelOption } from '../store/useProviderStore';
 import { corsProxy } from '../services/CorsProxy';
-import { useCustomProviderStore, validateCustomProvider, getAllProvidersWithCustom } from '../services/providers/customProviders';
+import { useCustomProviderStore, validateCustomProvider, getAllProvidersWithCustom, syncCustomProvidersToRegistry } from '../services/providers/customProviders';
 import { useGiaStore } from '../store/useGiaStore';
 
 // ─── Wizard State Store ───────────────────────────────────────────────
@@ -107,8 +107,8 @@ interface SetupWizardProps {
 
 const SetupWizard: React.FC<SetupWizardProps> = ({ onClose, onComplete }) => {
   const wizard = useWizardStore();
-  const { setProviderKey, setProviderModel, setActiveProvider, fetchModels } = useProviderStore(useShallow((s) => ({
-    setProviderKey: s.setProviderKey, setProviderModel: s.setProviderModel,
+  const { setProviderKey, setProviderModel, setProviderBaseUrl, setActiveProvider, fetchModels } = useProviderStore(useShallow((s) => ({
+    setProviderKey: s.setProviderKey, setProviderModel: s.setProviderModel, setProviderBaseUrl: s.setProviderBaseUrl,
     setActiveProvider: s.setActiveProvider, fetchModels: s.fetchModels,
   })));
   const { addCustomProvider } = useCustomProviderStore();
@@ -393,6 +393,9 @@ const SetupWizard: React.FC<SetupWizardProps> = ({ onClose, onComplete }) => {
         capabilities: [],
       });
 
+      syncCustomProvidersToRegistry();
+      setProviderBaseUrl(id, customBaseUrl.trim().replace(/\/+$/, ''));
+      setProviderKey(id, customApiKey);
       wizard.setCustomProviderId(id);
       wizard.setProvider(id);
       wizard.setApiKey(customApiKey);
