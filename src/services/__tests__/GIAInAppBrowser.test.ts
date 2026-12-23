@@ -25,6 +25,7 @@ describe('GIAInAppBrowser web fallback', () => {
     });
     useGiaStore.setState({
       inAppBrowser: { open: false, mode: 'reader', url: '', title: '', content: '', error: '', loading: false },
+      browserHistory: [],
     });
   });
 
@@ -78,6 +79,21 @@ describe('GIAInAppBrowser web fallback', () => {
       error: 'This site blocks direct browser reading, and the fallback reader could not retrieve it: All proxies failed',
       loading: false,
     });
+  });
+
+  it('records visited URLs in history, newest first and deduplicated', async () => {
+    navigateMock.mockResolvedValueOnce({ url: 'https://one.example/', title: 'One', text: 'One' });
+    navigateMock.mockResolvedValueOnce({ url: 'https://two.example/', title: 'Two', text: 'Two' });
+    navigateMock.mockResolvedValueOnce({ url: 'https://one.example/', title: 'One', text: 'One' });
+
+    await browser.navigate('https://one.example');
+    await browser.navigate('https://two.example');
+    await browser.navigate('https://one.example');
+
+    expect(useGiaStore.getState().browserHistory).toEqual([
+      'https://one.example/',
+      'https://two.example/',
+    ]);
   });
 
   it('opens Build previews in the shared browser panel', async () => {

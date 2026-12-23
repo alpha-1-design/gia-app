@@ -579,6 +579,8 @@ interface GiaState {
   setBuildPreview: (url: string | null) => void;
   inAppBrowser: InAppBrowserState;
   setInAppBrowserState: (state: Partial<InAppBrowserState>) => void;
+  browserHistory: string[];
+  setBrowserHistory: (history: string[]) => void;
   sandboxEnvReady: boolean | null;
   setSandboxEnvReady: (v: boolean | null) => void;
   longRunningMode: boolean;
@@ -735,6 +737,7 @@ export const useGiaStore = create<GiaState>()(
       projectMeta: {},
       buildPreviewUrl: null,
       inAppBrowser: { open: false, mode: 'reader', url: '', title: '', content: '', error: '', loading: false },
+      browserHistory: [],
       sandboxEnvReady: null,
       longRunningMode: (() => { try { return localStorage.getItem('gia-long-running') === 'true'; } catch { return false; } })(),
       autoModelUnload: (() => { try { return localStorage.getItem('gia-auto-model-unload') !== 'false'; } catch { return true; } })(),
@@ -794,6 +797,7 @@ export const useGiaStore = create<GiaState>()(
       setInAppBrowserState: (browserState) => set((s) => ({
         inAppBrowser: { ...s.inAppBrowser, ...browserState },
       })),
+      setBrowserHistory: (history) => set({ browserHistory: history }),
       setSandboxEnvReady: (v) => set({ sandboxEnvReady: v }),
       setModule: (module) => set((s) => {
         if (s.currentModule === module) {
@@ -1484,6 +1488,7 @@ export const useGiaStore = create<GiaState>()(
         nativeWakeKeyword: s.nativeWakeKeyword,
         useWhisper: s.useWhisper,
         buildPreviewUrl: s.buildPreviewUrl,
+        browserHistory: s.browserHistory,
         activeProjectPath: s.activeProjectPath,
         projectMeta: s.projectMeta,
       }),

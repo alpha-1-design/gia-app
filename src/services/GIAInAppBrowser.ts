@@ -40,6 +40,12 @@ function validateUrl(value: string): string {
 class GIAInAppBrowser {
   private readonly native = Capacitor.isNativePlatform();
 
+  private remember(url: string) {
+    const current = useGiaStore.getState().browserHistory ?? [];
+    const next = [url, ...current.filter((item) => item !== url)].slice(0, 30);
+    useGiaStore.getState().setBrowserHistory(next);
+  }
+
   async open(): Promise<void> {
     useGiaStore.getState().setInAppBrowserState({ open: true, mode: 'reader', error: '', loading: false });
     if (this.native) await NativeBrowser.show();
@@ -50,6 +56,7 @@ class GIAInAppBrowser {
     useGiaStore.getState().setInAppBrowserState({
       open: true, mode: 'preview', url, title: 'Build preview', content: '', error: '', loading: false,
     });
+    this.remember(url);
     if (this.native) await NativeBrowser.open({ url });
   }
 
@@ -79,6 +86,7 @@ class GIAInAppBrowser {
       useGiaStore.getState().setInAppBrowserState({
         url: page.url, title: page.title, content: page.text, error: '', loading: false,
       });
+      this.remember(page.url);
       return page;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Browser navigation failed';
@@ -97,6 +105,7 @@ class GIAInAppBrowser {
     useGiaStore.getState().setInAppBrowserState({
       open: true, mode: 'reader', url: page.url, title: page.title, content: page.text, error: '', loading: false,
     });
+    this.remember(page.url);
     return page;
   }
 
@@ -122,6 +131,7 @@ class GIAInAppBrowser {
       useGiaStore.getState().setInAppBrowserState({
         open: true, mode: 'reader', url: page.url, title: page.title, content: page.text, error: '', loading: false,
       });
+      this.remember(page.url);
       return page;
     } catch (error) {
       useGiaStore.getState().setInAppBrowserState({

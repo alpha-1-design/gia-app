@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, LockKeyhole, RotateCw, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, History, LockKeyhole, RotateCw, Search, Trash2, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useGiaStore } from '../../store/useGiaStore';
 import GIAInAppBrowser from '../../services/GIAInAppBrowser';
 
 const InAppBrowserPanel: React.FC = () => {
   const browser = useGiaStore((state) => state.inAppBrowser);
+  const browserHistory = useGiaStore((state) => state.browserHistory);
   const setBrowserState = useGiaStore((state) => state.setInAppBrowserState);
+  const setBrowserHistory = useGiaStore((state) => state.setBrowserHistory);
   const [address, setAddress] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const native = Capacitor.isNativePlatform();
 
   useEffect(() => {
@@ -25,17 +28,22 @@ const InAppBrowserPanel: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [browser.open]);
 
-  const navigate = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const openUrl = async (rawUrl: string) => {
     setBusy(true);
     try {
-      if (browser.mode === 'preview') await GIAInAppBrowser.openPreview(address);
-      else await GIAInAppBrowser.navigate(address);
+      if (browser.mode === 'preview') await GIAInAppBrowser.openPreview(rawUrl);
+      else await GIAInAppBrowser.navigate(rawUrl);
+      setShowHistory(false);
     } catch (error) {
       setBrowserState({ error: error instanceof Error ? error.message : 'Could not open that page.' });
     } finally {
       setBusy(false);
     }
+  };
+
+  const navigate = (event: React.FormEvent) => {
+    event.preventDefault();
+    void openUrl(address);
   };
 
   const refresh = async () => {
@@ -55,56 +63,108 @@ const InAppBrowserPanel: React.FC = () => {
 
   if (!browser.open || native) return null;
 
+  const history = browserHistory ?? [];
+
   return (
-    <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/75 p-0 sm:p-5" role="dialog" aria-modal="true" aria-label="In-app browser">
-      <section className="flex h-full w-full flex-col overflow-hidden sm:max-h-[92vh] sm:max-w-6xl sm:rounded-2xl" style={{ background: 'var(--gia-surface)', border: '1px solid var(--gia-border)' }}>
-        <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2" style={{ borderColor: 'var(--gia-border)' }}>
-          <div className="hidden items-center gap-1 sm:flex">
-            <button type="button" onClick={() => void GIAInAppBrowser.back()} disabled className="rounded-lg p-2 opacity-40" aria-label="Back">
-              <ArrowLeft size={16} />
-            </button>
-            <button type="button" onClick={() => void GIAInAppBrowser.forward()} disabled className="rounded-lg p-2 opacity-40" aria-label="Forward">
-              <ArrowRight size={16} />
+    <div
+      className="fixed inset-0 z-[190] flex flex-col"
+      role="dialog"
+      aria-modal="true"
+      aria-label="In-app browser"
+      style={{ background: 'var(--gia-surface)' }}
+    >
+      <div className="flex shrink-0 justify-center pt-2" aria-hidden="true">
+        <div className="h-1 w-12 rounded-full" style={{ background: 'var(--gia-border-2)' }} />
+      </div>
+
+      <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2" style={{ borderColor: 'var(--gia-border)' }}>
+        <div className="hidden items-center gap-1 sm:flex">
+          <button type="button" onClick={() => void GIAInAppBrowser.back()} disabled className="rounded-lg p-2 opacity-40" aria-label="Back">
+            <ArrowLeft size={16} />
+          </button>
+          <button type="button" onClick={() => void GIAInAppBrowser.forward()} disabled className="rounded-lg p-2 opacity-40" aria-label="Forward">
+            <ArrowRight size={16} />
+          </button>
+        </div>
+        <form onSubmit={navigate} className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="hidden shrink-0 sm:block" style={{ color: 'var(--gia-muted-2)' }}>
+            {browser.mode === 'preview' ? <ExternalLink size={15} /> : <LockKeyhole size={15} />}
+          </div>
+          <input
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            aria-label="Browser address"
+            placeholder="https://example.com"
+            className="min-w-0 flex-1 rounded-lg px-3 py-2 text-xs outline-none sm:text-sm"
+            style={{ background: 'var(--gia-surface-2)', border: '1px solid var(--gia-border)', color: 'var(--gia-text)' }}
+          />
+          <button type="submit" disabled={busy || !address.trim()} className="rounded-lg p-2 disabled:opacity-40" style={{ color: 'var(--gia-text)' }} aria-label="Go to address">
+            {busy ? <RotateCw size={15} className="animate-spin" /> : <Search size={15} />}
+          </button>
+        </form>
+        <button
+          type="button"
+          onClick={() => setShowHistory((visible) => !visible)}
+          aria-label="Browser history"
+          aria-expanded={showHistory}
+          className="rounded-lg p-2"
+          style={{ color: showHistory ? 'var(--gia-text)' : 'var(--gia-muted)' }}
+        >
+          <History size={16} />
+        </button>
+        <button type="button" onClick={() => void refresh()} className="rounded-lg p-2" style={{ color: 'var(--gia-muted)' }} aria-label="Reload page">
+          <RotateCw size={15} />
+        </button>
+        <button type="button" onClick={() => void GIAInAppBrowser.close()} className="rounded-lg p-2" style={{ color: 'var(--gia-muted)' }} aria-label="Close browser">
+          <X size={17} />
+        </button>
+      </header>
+
+      {showHistory && (
+        <div className="shrink-0 max-h-64 overflow-y-auto border-b" style={{ borderColor: 'var(--gia-border)', background: 'var(--gia-surface-2)' }}>
+          <div className="flex items-center justify-between px-4 py-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--gia-muted-2)' }}>Browser history</p>
+            <button
+              type="button"
+              onClick={() => setBrowserHistory([])}
+              className="flex items-center gap-1 text-[10px]"
+              style={{ color: 'var(--gia-muted)' }}
+            >
+              <Trash2 size={12} /> Clear
             </button>
           </div>
-          <form onSubmit={navigate} className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="hidden shrink-0 sm:block" style={{ color: 'var(--gia-muted-2)' }}>
-              {browser.mode === 'preview' ? <ExternalLink size={15} /> : <LockKeyhole size={15} />}
+          {history.length === 0 ? (
+            <p className="px-4 py-3 text-xs" style={{ color: 'var(--gia-muted)' }}>No sites yet. Browse or type a URL to build history.</p>
+          ) : (
+            <div className="pb-2">
+              {history.map((url, index) => (
+                <button
+                  key={`${url}-${index}`}
+                  type="button"
+                  onClick={() => void openUrl(url)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-white/5"
+                >
+                  <span className="min-w-0 truncate text-xs" style={{ color: 'var(--gia-text)' }}>{url}</span>
+                  <ExternalLink size={12} className="shrink-0" style={{ color: 'var(--gia-muted-2)' }} />
+                </button>
+              ))}
             </div>
-            <input
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
-              aria-label="Browser address"
-              placeholder="https://example.com"
-              className="min-w-0 flex-1 rounded-lg px-3 py-2 text-xs outline-none sm:text-sm"
-              style={{ background: 'var(--gia-surface-2)', border: '1px solid var(--gia-border)', color: 'var(--gia-text)' }}
-            />
-            <button type="submit" disabled={busy || !address.trim()} className="rounded-lg p-2 disabled:opacity-40" style={{ color: 'var(--gia-text)' }} aria-label="Go to address">
-              {busy ? <RotateCw size={15} className="animate-spin" /> : <Search size={15} />}
-            </button>
-          </form>
-          <button type="button" onClick={() => void refresh()} className="rounded-lg p-2" style={{ color: 'var(--gia-muted)' }} aria-label="Reload page">
-            <RotateCw size={15} />
-          </button>
-          <button type="button" onClick={() => void GIAInAppBrowser.close()} className="rounded-lg p-2" style={{ color: 'var(--gia-muted)' }} aria-label="Close browser">
-            <X size={17} />
-          </button>
-        </header>
+          )}
+        </div>
+      )}
 
+      <div className="min-h-0 flex-1 overflow-hidden">
         {browser.mode === 'preview' ? (
-          <>
-            {browser.error && <p className="shrink-0 border-b border-red-400/20 px-4 py-2 text-xs text-red-300" style={{ background: 'var(--gia-surface-2)' }}>{browser.error}</p>}
-            <iframe
-              key={refreshKey}
-              src={browser.url}
-              title={browser.title || 'GIA-built app preview'}
-              className="min-h-0 flex-1 border-0 bg-white"
-              sandbox="allow-forms allow-scripts allow-popups"
-              referrerPolicy="no-referrer"
-            />
-          </>
+          <iframe
+            key={refreshKey}
+            src={browser.url}
+            title={browser.title || 'GIA-built app preview'}
+            className="h-full w-full border-0 bg-white"
+            sandbox="allow-forms allow-scripts allow-popups"
+            referrerPolicy="no-referrer"
+          />
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8">
+          <div className="h-full overflow-y-auto px-4 py-5 sm:px-8">
             <div className="mx-auto max-w-3xl">
               <div className="mb-4 flex items-center gap-2">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--gia-muted-2)' }}>Read-only browser · web</p>
@@ -134,7 +194,7 @@ const InAppBrowserPanel: React.FC = () => {
             </div>
           </div>
         )}
-      </section>
+      </div>
     </div>
   );
 };

@@ -361,14 +361,20 @@ public class GIAInAppBrowserPlugin extends Plugin {
     }
 
     private void updateSheetHeight() {
-        if (sheet == null) return;
-        int screenHeight = ui().getResources().getDisplayMetrics().heightPixels;
-        int height = Math.max(dp(360), Math.round(screenHeight * 0.66f));
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) sheet.getLayoutParams();
-        params.height = height;
-        params.gravity = Gravity.BOTTOM;
-        params.bottomMargin = navigationBarHeight();
-        sheet.setLayoutParams(params);
+      if (sheet == null) return;
+      int screenHeight = ui().getResources().getDisplayMetrics().heightPixels;
+      int bottomInset = navigationBarHeight();
+      int height = Math.max(dp(360), screenHeight - bottomInset - statusBarHeight());
+      FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) sheet.getLayoutParams();
+      params.height = height;
+      params.gravity = Gravity.BOTTOM;
+      params.bottomMargin = bottomInset;
+      sheet.setLayoutParams(params);
+    }
+
+    private int statusBarHeight() {
+      int id = ui().getResources().getIdentifier("status_bar_height", "dimen", "android");
+      return id > 0 ? ui().getResources().getDimensionPixelSize(id) : 0;
     }
 
     private int navigationBarHeight() {
