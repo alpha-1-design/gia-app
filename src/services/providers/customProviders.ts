@@ -63,8 +63,14 @@ export interface ValidationResult {
 }
 
 export async function validateCustomProvider(p: CustomProvider): Promise<ValidationResult> {
-  const endpoint = p.modelListEndpoint || '/v1/models';
-  const url = `${p.baseUrl.replace(/\/+$/, '')}/${endpoint.replace(/^\/+/, '')}`;
+  const base = p.baseUrl.replace(/\/+$/, '');
+  let endpoint = p.modelListEndpoint || '/v1/models';
+  // The UI asks for a base URL ending in /v1, while the model-list default
+  // still starts with /v1. Don't build /v1/v1/models for the common case.
+  if (/\/v1$/.test(base) && /^\/v1\//.test(endpoint)) {
+    endpoint = endpoint.replace(/^\/v1\//, '/');
+  }
+  const url = `${base}/${endpoint.replace(/^\/+/, '')}`;
 
   try {
     const headers: Record<string, string> = {

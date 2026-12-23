@@ -1,10 +1,16 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { providerRegistry } from '../ProviderRegistry';
+import { corsProxy } from '../CorsProxy';
 import {
   removeCustomProvidersFromRegistry,
   syncCustomProvidersToRegistry,
+  validateCustomProvider,
   type CustomProvider,
 } from '../providers/customProviders';
+
+vi.mock('../CorsProxy', () => ({
+  corsProxy: { fetch: vi.fn() },
+}));
 
 const custom: CustomProvider = {
   id: 'custom-test',
@@ -50,5 +56,26 @@ describe('custom provider registry sync', () => {
 
     expect(providerRegistry.getProvider('custom-test')).toBeUndefined();
     expect(providerRegistry.getProvider('openai')).toBeDefined();
+  });
+
+  it('does not duplicate /v1 when the base URL already includes it', async () => {
+    const fetchMock = corsProxy.fetch as unknown as Mock;
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [{ id: 'test-model' }] }),
+    });
+
+    const result = await validateCustomProvider({
+      ...custom,
+      baseUrl: 'http://localhost:8799/v1',
+      apiKey: '',
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:8799/v1/models',
+      expect.objectContaining({ headers: expect.objectContaining({ 'Content-Type': 'application/json' }) }),
+    );
+    expect(result.valid).toBe(true);
+    expect(result.models).toEqual(['test-model']);
   });
 });

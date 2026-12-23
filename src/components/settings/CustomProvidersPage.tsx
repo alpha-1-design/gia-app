@@ -291,6 +291,7 @@ export const CustomProvidersPage: React.FC<{ onBack: () => void }> = ({ onBack }
         </div>
 
         <button
+          type="button"
           onClick={() => void handleSave()}
           disabled={busy}
           className="flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
