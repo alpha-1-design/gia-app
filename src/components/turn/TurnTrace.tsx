@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Brain, Check, ChevronRight } from 'lucide-react';
+import { AlertCircle, Brain, Check, ChevronRight, ExternalLink } from 'lucide-react';
 import { ThinkingOrb } from 'thinking-orbs';
 import type { OrbState } from 'thinking-orbs';
 import { useGiaStore } from '../../store/useGiaStore';
@@ -19,6 +19,15 @@ const PHASE_LABEL: Record<string, string> = {
   processing: 'Working',
   idle: 'Thinking',
 };
+
+function linkLabel(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname || url;
+  } catch {
+    return url;
+  }
+}
 
 const PHASE_ORB: Record<string, OrbState> = {
   gathering: 'searching',
@@ -209,6 +218,28 @@ export const TurnTrace: React.FC<TurnTraceProps> = ({
                     ) : null}
                   </div>
                 ) : null}
+
+                {group.links.length > 0 && (
+                  <div className="ml-6 mt-1 flex flex-wrap items-center gap-1">
+                    {group.links.slice(0, 3).map(url => (
+                      <a
+                        key={url}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex max-w-full items-center gap-1 truncate rounded border px-1.5 py-0.5 text-[10px]"
+                        style={{ color: '#93c5fd', borderColor: 'rgba(96,165,250,0.25)', background: 'rgba(59,130,246,0.08)' }}
+                      >
+                        <ExternalLink size={9} /> {linkLabel(url)}
+                      </a>
+                    ))}
+                    {group.links.length > 3 && (
+                      <span className="text-[10px]" style={{ color: 'var(--gia-muted-2)' }}>
+                        +{group.links.length - 3} more
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { logger } from '../../utils/logger';
-import { Plus, X, Power, PowerOff, Loader2, Globe, Terminal, Lock, PlugZap } from 'lucide-react';
+import { Plus, X, Power, PowerOff, Loader2, Globe, Terminal, Lock, PlugZap, FlaskConical } from 'lucide-react';
 import { useMCPStore, type MCPServerConfig, type MCPStoreState } from '../../store/useMCPStore';
 import MCPManager from '../../services/MCPManager';
 import { isNativePlatform } from '../../utils/helpers';
@@ -23,6 +23,8 @@ export const MCPPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const [newOAuthScopes, setNewOAuthScopes] = useState('openid profile email');
   const [newApiKey, setNewApiKey] = useState('');
   const [connecting, setConnecting] = useState<string | null>(null);
+  const [testing, setTesting] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<{ id: string; ok: boolean; message: string } | null>(null);
   const native = isNativePlatform();
 
   useEffect(() => {
@@ -39,6 +41,20 @@ export const MCPPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
   const handleDisconnect = async (id: string) => {
     await MCPManager.disconnect(id);
+  };
+
+  const handleTest = async (server: MCPServerConfig) => {
+    setTesting(server.id);
+    setTestResult(null);
+    try {
+      await MCPManager.connect(server.id);
+      const conn = useMCPStore.getState().connections[server.id];
+      setTestResult({ id: server.id, ok: true, message: `Connected · ${conn?.toolCount ?? 0} tools` });
+    } catch (error) {
+      setTestResult({ id: server.id, ok: false, message: error instanceof Error ? error.message : 'Connection failed' });
+    } finally {
+      setTesting(null);
+    }
   };
 
   const addQuickServer = (preset: { name: string; transport: 'stdio' | 'sse'; command?: string; args?: string[]; url?: string; env?: string; desc: string; needsToken?: boolean }) => {
@@ -116,7 +132,7 @@ export const MCPPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <p className="mb-2">MCP (Model Context Protocol) servers extend GIA's capabilities by connecting to external tools, data sources, and services.</p>
         <p className="mb-2">{native ? 'On this phone, hosted HTTP/SSE servers work directly. Local stdio servers require the on-device terminal and may be unavailable until the Linux environment is installed.' : 'This browser can connect to hosted HTTP/SSE servers. Local stdio servers require a desktop or configured local runtime.'}</p>
         <p className="mb-2">Open-source MCP servers to try: <strong style={{ color: '#a855f7' }}>Filesystem</strong> (local file access), <strong style={{ color: '#a855f7' }}>GitHub</strong> (repos + issues, hosted by GitHub — needs a personal access token), <strong style={{ color: '#a855f7' }}>Memory</strong> (knowledge graph memory).</p>
-        <p className="text-[10px]" style={{ color: 'var(--gia-muted-2)' }}>OAuth-enabled servers support authentication flows. Click "Auth" on any OAuth-configured server to connect via your browser.</p>
+        <p className="text-[10px]" style={{ color: 'var(--gia-muted-2)' }}>OAuth-enabled servers support authentication flows. Click “Auth” on any OAuth-configured server to connect via your browser. Use <strong style={{ color: 'var(--gia-text)' }}>Test</strong> to connect and list tools; OAuth servers may open a browser.</p>
       </div>
 
       {/* Popular Open-Source MCP Servers - Quick Add.
@@ -196,6 +212,12 @@ export const MCPPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                   <Lock size={12} /> Auth
                 </button>
               )}
+              <button onClick={() => void handleTest(server)}
+                disabled={testing === server.id || connecting === server.id || status === 'connecting'}
+                className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-40"
+                style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa' }}>
+                {testing === server.id ? <Loader2 size={12} className="animate-spin" /> : <FlaskConical size={12} />} Test
+              </button>
               <button onClick={() => removeServer(server.id)}
                 className="ml-auto p-1 rounded-lg hover:bg-white/5 transition-colors" style={{ color: 'var(--gia-muted)' }}>
                 <X size={14} />
@@ -204,6 +226,11 @@ export const MCPPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
             <div className="text-[10px] mt-2" style={{ color: 'var(--gia-muted-2)' }}>
               Transport: {server.transport} · {server.url ? `URL: ${server.url}` : server.command ? `CMD: ${server.command}` : 'No config'}
             </div>
+            {testResult?.id === server.id && (
+              <div className={`mt-2 text-[10px] leading-relaxed ${testResult.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                {testResult.ok ? '✓' : '×'} {testResult.message}
+              </div>
+            )}
           </div>
         );
       })}

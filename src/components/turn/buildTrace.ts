@@ -8,6 +8,7 @@ export interface TraceGroup {
   plural: string;
   count: number;
   details: string[];
+  links: string[];
   failed: boolean;
   running: boolean;
   category: string;
@@ -70,6 +71,7 @@ export function buildTrace(segments: MessageSegment[]): TraceGroup[] {
         plural: action.plural,
         count: 0,
         details: [],
+        links: [],
         failed: false,
         running: false,
         category,
@@ -82,6 +84,8 @@ export function buildTrace(segments: MessageSegment[]): TraceGroup[] {
     if (parsed) {
       const detail = detailFor(parsed.args, parsed.raw);
       if (detail && !group.details.includes(detail)) group.details.push(detail);
+      const url = parsed.args.url;
+      if (url && /^https?:\/\//i.test(url) && !group.links.includes(url)) group.links.push(url);
     }
     if (segment.toolStatus === 'failed') group.failed = true;
     if (segment.toolStatus === 'running') group.running = true;

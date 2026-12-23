@@ -1,9 +1,11 @@
 package com.alpha1studio.gia;
 
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -23,9 +25,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -41,6 +45,11 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 @CapacitorPlugin(name = "GIAInAppBrowser")
 public class GIAInAppBrowserPlugin extends Plugin {
@@ -62,6 +71,10 @@ public class GIAInAppBrowserPlugin extends Plugin {
     private PluginCall pendingNavigation;
     private OnBackPressedCallback backCallback;
     private String controlMode = "user";
+    private final List<String> browserHistory = new ArrayList<>();
+    private FrameLayout handleHit;
+    private AlertDialog historyDialog;
+    private float handleStartY;
 
     private Context ui() {
         return getActivity() != null ? getActivity() : getContext();
@@ -101,16 +114,38 @@ public class GIAInAppBrowserPlugin extends Plugin {
         sheetParams.gravity = Gravity.BOTTOM;
         overlay.addView(sheet, sheetParams);
 
+        handleHit = new FrameLayout(ui());
+        handleHit.setClickable(true);
+        handleHit.setFocusable(true);
+        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(44), dp(32));
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
+        handleParams.topMargin = dp(4);
+        handleParams.bottomMargin = dp(4);
+        sheet.addView(handleHit, handleParams);
+
         View handle = new View(ui());
         GradientDrawable handleBackground = new GradientDrawable();
         handleBackground.setColor(Color.rgb(82, 82, 91));
         handleBackground.setCornerRadius(dp(2));
         handle.setBackground(handleBackground);
-        LinearLayout.LayoutParams handleParams = new LinearLayout.LayoutParams(dp(36), dp(4));
-        handleParams.gravity = Gravity.CENTER_HORIZONTAL;
-        handleParams.topMargin = dp(8);
-        handleParams.bottomMargin = dp(2);
-        sheet.addView(handle, handleParams);
+        FrameLayout.LayoutParams barParams = new FrameLayout.LayoutParams(dp(36), dp(4));
+        barParams.gravity = Gravity.CENTER;
+        handleHit.addView(handle, barParams);
+
+        handleHit.setOnTouchListener((v, event) -> {
+          if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            handleStartY = event.getY();
+            return true;
+          }
+          if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+            if (event.getY() - handleStartY > dp(120)) {
+              hideBrowser(true);
+              return true;
+            }
+            return true;
+          }
+          return false;
+        });
 
         LinearLayout toolbar = new LinearLayout(ui());
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
@@ -177,6 +212,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
         statusRow.addView(controlChip, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
+        addToolbarButton(statusRow, "History", "☰", 16, this::showBrowserHistory);
         sheet.addView(statusRow, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
@@ -278,7 +314,9 @@ public class GIAInAppBrowserPlugin extends Plugin {
                 if (titleView != null && view.getTitle() != null && !view.getTitle().isEmpty()) {
                     titleView.setText(view.getTitle());
                 }
-                updateControl("user");
+                addBrowserHistory(url);
+                if ("gia".equals(controlMode)) updateControl("gia", "ready");
+                else updateControl("user");
                 notifyState("loaded", null);
                 PluginCall call = pendingNavigation;
                 if (call != null) {
@@ -385,6 +423,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
     private void showBrowser() {
         if (getActivity() == null) return;
         ensureBrowser();
+        loadBrowserHistory();
         ViewGroup decor = (ViewGroup) getActivity().getWindow().getDecorView();
         if (overlay.getParent() == null) {
             decor.addView(overlay, new ViewGroup.LayoutParams(
@@ -399,6 +438,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
     }
 
     private void hideBrowser(boolean notify) {
+        if (historyDialog != null && historyDialog.isShowing()) historyDialog.dismiss();
         if (overlay != null && overlay.getParent() instanceof ViewGroup) {
             ((ViewGroup) overlay.getParent()).removeView(overlay);
         }
@@ -416,7 +456,8 @@ public class GIAInAppBrowserPlugin extends Plugin {
         if (url.isEmpty()) return;
         if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
         if (isHttpUrl(url)) {
-            updateControl("user");
+            addBrowserHistory(url);
+            updateControl("user", "browsing");
             webView.loadUrl(url);
         } else {
             addressBar.setError("Only HTTP and HTTPS URLs are allowed");
@@ -445,7 +486,6 @@ public class GIAInAppBrowserPlugin extends Plugin {
 
     private void navigate(String url, PluginCall call) {
         showBrowser();
-        updateControl("gia");
         if (url.equals(webView.getUrl())) {
             updateControl("user");
             resolvePage(call);
@@ -453,6 +493,8 @@ public class GIAInAppBrowserPlugin extends Plugin {
         }
         if (pendingNavigation != null) pendingNavigation.reject("Navigation was replaced");
         pendingNavigation = call;
+        addBrowserHistory(url);
+        updateControl("gia", "browsing");
         webView.loadUrl(url);
     }
 
@@ -575,15 +617,76 @@ public class GIAInAppBrowserPlugin extends Plugin {
     }
 
     private void updateControl(String mode) {
+        updateControl(mode, null);
+    }
+
+    private void updateControl(String mode, String label) {
         controlMode = "gia".equals(mode) ? "gia" : "user";
         if (controlChip == null) return;
         boolean gia = "gia".equals(controlMode);
-        controlChip.setText(gia ? "GIA" : "You");
+        String text = gia && label != null && !label.isEmpty() ? "GIA · " + label : (gia ? "GIA" : "You");
+        controlChip.setText(text);
         controlChip.setTextColor(gia ? COLOR_ACCENT : COLOR_MUTED);
         GradientDrawable chipBackground = new GradientDrawable();
         chipBackground.setColor(gia ? Color.argb(38, 34, 211, 238) : Color.argb(20, 255, 255, 255));
         chipBackground.setCornerRadius(dp(8));
         controlChip.setBackground(chipBackground);
+    }
+
+    private void loadBrowserHistory() {
+        browserHistory.clear();
+        SharedPreferences prefs = ui().getSharedPreferences("gia_browser_history", Context.MODE_PRIVATE);
+        Set<String> saved = prefs.getStringSet("urls", null);
+        if (saved != null) browserHistory.addAll(new ArrayList<>(saved));
+    }
+
+    private void saveBrowserHistory() {
+        SharedPreferences.Editor editor = ui().getSharedPreferences("gia_browser_history", Context.MODE_PRIVATE).edit();
+        editor.putStringSet("urls", new LinkedHashSet<>(browserHistory));
+        editor.apply();
+    }
+
+    private void addBrowserHistory(String url) {
+        if (url == null || !isHttpUrl(url)) return;
+        browserHistory.remove(url);
+        browserHistory.add(0, url);
+        if (browserHistory.size() > 50) browserHistory.remove(browserHistory.size() - 1);
+        saveBrowserHistory();
+    }
+
+    private void showBrowserHistory() {
+        if (webView == null) return;
+        if (historyDialog != null && historyDialog.isShowing()) {
+            historyDialog.dismiss();
+            return;
+        }
+        if (browserHistory.isEmpty()) {
+            Toast.makeText(ui(), "No browsing history yet", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<String> items = new ArrayList<>(browserHistory);
+        ListView list = new ListView(ui());
+        list.setAdapter(new ArrayAdapter<>(ui(), android.R.layout.simple_list_item_1, items));
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            String url = items.get(position);
+            if (historyDialog != null) historyDialog.dismiss();
+            if (addressBar != null) addressBar.setText(url);
+            if (webView != null) webView.loadUrl(url);
+        });
+        historyDialog = new AlertDialog.Builder(ui())
+            .setTitle("Browser history")
+            .setView(list)
+            .setNeutralButton("Clear", (dialog, which) -> clearBrowserHistory())
+            .setNegativeButton("Close", (dialog, which) -> dialog.dismiss())
+            .create();
+        historyDialog.show();
+    }
+
+    private void clearBrowserHistory() {
+        browserHistory.clear();
+        saveBrowserHistory();
+        if (historyDialog != null) historyDialog.dismiss();
+        Toast.makeText(ui(), "Browser history cleared", Toast.LENGTH_SHORT).show();
     }
 
     private void openInExternalBrowser() {
@@ -640,7 +743,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
             + "return {ok:true}})()";
         getActivity().runOnUiThread(() -> {
             showBrowser();
-            updateControl("gia");
+            updateControl("gia", "clicking");
             runActionThenRead(call, script, waitMs + 300);
         });
     }
@@ -667,7 +770,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
             + "return {ok:true}})()";
         getActivity().runOnUiThread(() -> {
             showBrowser();
-            updateControl("gia");
+            updateControl("gia", "filling");
             runActionThenRead(call, script, submit ? 1200 : 450);
         });
     }
@@ -690,7 +793,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
         }
         getActivity().runOnUiThread(() -> {
             showBrowser();
-            updateControl("gia");
+            updateControl("gia", "scrolling");
             evaluatePage(call, script);
         });
     }
@@ -699,7 +802,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
     public void back(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             showBrowser();
-            updateControl("gia");
+            updateControl("gia", "back");
             if (webView != null && webView.canGoBack()) webView.goBack();
             call.resolve();
         });
@@ -709,7 +812,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
     public void forward(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             showBrowser();
-            updateControl("gia");
+            updateControl("gia", "forward");
             if (webView != null && webView.canGoForward()) webView.goForward();
             call.resolve();
         });
@@ -719,7 +822,7 @@ public class GIAInAppBrowserPlugin extends Plugin {
     public void reload(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             showBrowser();
-            updateControl("gia");
+            updateControl("gia", "reload");
             if (webView != null) webView.reload();
             call.resolve();
         });

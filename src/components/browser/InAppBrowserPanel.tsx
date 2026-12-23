@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ExternalLink, History, LockKeyhole, RotateCw, Search, Trash2, X } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useGiaStore } from '../../store/useGiaStore';
 import GIAInAppBrowser from '../../services/GIAInAppBrowser';
+import { shouldDismissFromDrag } from '../ui/dragDismiss';
 
 const InAppBrowserPanel: React.FC = () => {
   const browser = useGiaStore((state) => state.inAppBrowser);
@@ -73,11 +75,20 @@ const InAppBrowserPanel: React.FC = () => {
       aria-label="In-app browser"
       style={{ background: 'var(--gia-surface)' }}
     >
-      <div className="flex shrink-0 justify-center pt-2" aria-hidden="true">
-        <div className="h-1 w-12 rounded-full" style={{ background: 'var(--gia-border-2)' }} />
-      </div>
+      <motion.div
+        className="shrink-0"
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={0.2}
+        onDragEnd={(_, info) => {
+          if (shouldDismissFromDrag(info)) void GIAInAppBrowser.close();
+        }}
+      >
+        <div className="flex shrink-0 justify-center pt-2" aria-hidden="true">
+          <div className="h-1 w-12 rounded-full" style={{ background: 'var(--gia-border-2)' }} />
+        </div>
 
-      <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2" style={{ borderColor: 'var(--gia-border)' }}>
+        <header className="flex shrink-0 items-center gap-2 border-b px-3 py-2" style={{ borderColor: 'var(--gia-border)' }}>
         <div className="hidden items-center gap-1 sm:flex">
           <button type="button" onClick={() => void GIAInAppBrowser.back()} disabled className="rounded-lg p-2 opacity-40" aria-label="Back">
             <ArrowLeft size={16} />
@@ -119,6 +130,7 @@ const InAppBrowserPanel: React.FC = () => {
           <X size={17} />
         </button>
       </header>
+      </motion.div>
 
       {showHistory && (
         <div className="shrink-0 max-h-64 overflow-y-auto border-b" style={{ borderColor: 'var(--gia-border)', background: 'var(--gia-surface-2)' }}>

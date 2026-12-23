@@ -48,6 +48,8 @@ export const ComposioSection: React.FC = () => {
   const [keyError, setKeyError] = useState<string | undefined>(undefined);
   const [keyInput, setKeyInput] = useState('');
   const [keyDetail, setKeyDetail] = useState<string | undefined>(undefined);
+  const [keyMode, setKeyMode] = useState<'project' | 'org' | 'user' | null>(null);
+  const [testingKey, setTestingKey] = useState(false);
   const [showKeyDetail, setShowKeyDetail] = useState(false);
   const verifiedOnce = useRef(false);
   const [query, setQuery] = useState('');
@@ -103,8 +105,10 @@ export const ComposioSection: React.FC = () => {
     composioService.verifyKey().then(v => {
       if (cancelled) return;
       if (v.ok) {
+        setKeyMode(v.mode ?? null);
         setKeyState('verified');
       } else {
+        setKeyMode(null);
         setKeyState('rejected');
         setHasKey(false);
         setKeyError(friendlyKeyError(v.status) ?? `Composio error${v.status ? ` (HTTP ${v.status})` : ''} — check your connection`);
@@ -131,9 +135,11 @@ export const ComposioSection: React.FC = () => {
     const v = await composioService.verifyKey(trimmed);
     if (v.ok) {
       setHasKey(true);
+      setKeyMode(v.mode ?? null);
       setKeyState('verified');
       useGiaStore.getState().addNotification('Composio key verified');
     } else {
+      setKeyMode(null);
       setKeyState('rejected');
       setHasKey(false);
       setKeyError(friendlyKeyError(v.status) ?? `Composio error${v.status ? ` (HTTP ${v.status})` : ''} — check your connection`);
@@ -143,9 +149,36 @@ export const ComposioSection: React.FC = () => {
     }
   };
 
+  const handleTestKey = async () => {
+    if (!hasKey || testingKey) return;
+    setTestingKey(true);
+    setKeyState('verifying');
+    setKeyError(undefined);
+    setKeyDetail(undefined);
+    try {
+      const v = await composioService.verifyKey();
+      if (v.ok) {
+        setHasKey(true);
+        setKeyMode(v.mode ?? null);
+        setKeyState('verified');
+        useGiaStore.getState().addNotification('Composio connection verified');
+      } else {
+        setKeyMode(null);
+        setKeyState('rejected');
+        setHasKey(false);
+        setKeyError(friendlyKeyError(v.status) ?? `Composio error${v.status ? ` (HTTP ${v.status})` : ''} — check your connection`);
+        setKeyDetail(v.message);
+        if (v.status === 401) composioService.clearKey();
+      }
+    } finally {
+      setTestingKey(false);
+    }
+  };
+
   const handleRemoveKey = () => {
     composioService.clearKey();
     setHasKey(false);
+    setKeyMode(null);
     setKeyState('unverified');
     setKeyError(undefined);
     setToolkits([]);
@@ -185,19 +218,35 @@ export const ComposioSection: React.FC = () => {
       <div className="flex items-center gap-2 mb-3">
         <KeyRound size={16} style={{ color: '#a78bfa' }} />
         <span className="text-sm font-semibold" style={{ color: 'var(--gia-text)' }}>Composio</span>
-        <span className={`text-[9px] px-1.5 py-0.5 rounded-full ml-auto ${
-          keyState === 'verified' ? 'text-emerald-400 bg-emerald-500/10' :
-          keyState === 'rejected' ? 'text-red-400 bg-red-500/10' :
-          keyState === 'verifying' ? 'text-amber-400 bg-amber-500/10' :
-          hasKey ? 'text-amber-400 bg-amber-500/10' :
-          'text-zinc-500 bg-zinc-500/10'
-        }`}>
-          {keyState === 'verified' ? 'connected'
-            : keyState === 'rejected' ? 'key rejected'
-            : keyState === 'verifying' ? 'verifying…'
-            : hasKey ? 'key saved' : 'not connected'}
-        </span>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleTestKey}
+            disabled={!hasKey || testingKey}
+            className="flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full tap-feedback disabled:opacity-40"
+            style={{ background: 'rgba(59,130,246,0.12)', color: '#60a5fa' }}
+          >
+            {testingKey ? <Loader2 size={10} className="animate-spin" /> : <CheckCircle2 size={10} />} Test
+          </button>
+          <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${
+            keyState === 'verified' ? 'text-emerald-400 bg-emerald-500/10' :
+            keyState === 'rejected' ? 'text-red-400 bg-red-500/10' :
+            keyState === 'verifying' ? 'text-amber-400 bg-amber-500/10' :
+            hasKey ? 'text-amber-400 bg-amber-500/10' :
+            'text-zinc-500 bg-zinc-500/10'
+          }`}>
+            {keyState === 'verified' ? 'connected'
+              : keyState === 'rejected' ? 'key rejected'
+              : keyState === 'verifying' ? 'verifying…'
+              : hasKey ? 'key saved' : 'not connected'}
+          </span>
+        </div>
       </div>
+      {keyMode && (
+        <p className="text-[9px] mb-2" style={{ color: 'var(--gia-muted-2)' }}>
+          Key type: {keyMode === 'org' ? 'organization' : keyMode === 'user' ? 'user' : 'project'} · verified live
+        </p>
+      )}
 
       {keyError && (
         <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 p-2">

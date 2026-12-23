@@ -72,6 +72,15 @@ describe('buildTrace', () => {
     expect(groups[0].running).toBe(true);
   });
 
+  it('exposes full URLs for clickable links in the chat trace', () => {
+    const groups = buildTrace([
+      page('https://example.com/a?x=1'),
+      page('https://example.com/b'),
+    ]);
+
+    expect(groups[0].links).toEqual(['https://example.com/a?x=1', 'https://example.com/b']);
+  });
+
   it('never puts a filled form value in the visible details', () => {
     const groups = buildTrace([
       segment({
