@@ -325,18 +325,18 @@ const ChatModule: React.FC<ChatModuleProps> = ({ build: forceBuild }) => {
           )}
           <button
             onClick={() => setShowModelSwitcher(true)}
-            className="gia-pill flex items-center gap-1.5 flex-1 min-w-0 max-w-[180px] tap-feedback transition-all"
+            className="gia-pill flex items-center gap-1.5 pl-2 flex-1 min-w-0 max-w-[220px] sm:max-w-[420px] tap-feedback transition-all"
             style={{
               background: providerConnected ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
               color: providerConnected ? '#34d399' : '#f87171',
               border: `1px solid ${providerConnected ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}`,
             }}
-            title="Switch model & provider"
+            title={`${providerLabel}${activeModel ? ` · ${activeModel}` : ''} — switch model`}
           >
             <ProviderIcon provider={activeProvider} size={18} bare />
-            <span className="truncate max-w-[70px]">{providerLabel}</span>
+            <span className="truncate max-w-[120px] sm:max-w-[220px]">{providerLabel}</span>
             {activeModel && providerConnected && (
-              <span className="text-[7px] opacity-50 truncate max-w-[54px] hidden sm:inline">{activeModel.split('/').pop()}</span>
+              <span className="text-[7px] opacity-50 truncate max-w-[100px] sm:max-w-[180px] hidden sm:inline">{activeModel.split('/').pop()}</span>
             )}
             <ChevronDown size={11} className="shrink-0 opacity-70" />
           </button>
@@ -389,7 +389,7 @@ const ChatModule: React.FC<ChatModuleProps> = ({ build: forceBuild }) => {
             <div>
               <p className="text-base font-semibold" style={{ color: 'var(--gia-text)' }}>
                 {providerConnected
-                  ? userProfile.name ? `Hey ${userProfile.name}` : greeting.emoji + ' ' + greeting.text
+                  ? userProfile.name ? `Hey ${userProfile.name}` : greeting.text
                   : 'No AI provider connected'}
               </p>
               <p className="text-xs mt-1 max-w-[260px] leading-relaxed" style={{ color: 'var(--gia-muted)' }}>
@@ -398,7 +398,7 @@ const ChatModule: React.FC<ChatModuleProps> = ({ build: forceBuild }) => {
                   : 'Choose an option below to start chatting: set up Local AI or connect a provider.'}
               </p>
               {providerConnected && (
-                <p className="text-[10px] mt-2 max-w-[280px] leading-relaxed" style={{ color: 'var(--gia-muted)' }}>
+                <p className="text-[12px] mt-2 max-w-[320px] leading-relaxed" style={{ color: 'var(--gia-text)' }}>
                   GIA can act on your device and can be wrong — check important details.
                 </p>
               )}
@@ -430,15 +430,19 @@ const ChatModule: React.FC<ChatModuleProps> = ({ build: forceBuild }) => {
               <div className="grid grid-cols-2 gap-2 w-full max-w-xs mt-1">
                 {QUICK_STARTS.map((qs, i) => {
                   const Icon = qs.icon;
+                  const fullWidth = i === QUICK_STARTS.length - 1 && QUICK_STARTS.length % 2 === 1;
                   return (
                     <button
                       key={qs.label}
                       onClick={() => setInput(qs.prompt)}
                       aria-label={`${qs.label}: ${qs.prompt}`}
-                      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-left tap-feedback transition-colors ${i === QUICK_STARTS.length - 1 && QUICK_STARTS.length % 2 === 1 ? 'col-span-2' : ''}`}
-                      style={{ background: 'var(--gia-surface-2)', border: '1px solid var(--gia-border)' }}
+                      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-left tap-feedback transition-colors ${fullWidth ? 'col-span-2' : ''}`}
+                      style={{
+                        background: fullWidth ? 'linear-gradient(135deg, rgba(168,85,247,0.14), rgba(59,130,246,0.06))' : 'var(--gia-surface-2)',
+                        border: '1px solid var(--gia-border)',
+                      }}
                     >
-                      <Icon size={14} style={{ color: 'var(--gia-muted)' }} />
+                      <Icon size={14} style={{ color: fullWidth ? '#c4b5fd' : 'var(--gia-muted)' }} />
                       <span className="text-[11px] font-medium truncate" style={{ color: 'var(--gia-text)' }}>{qs.label}</span>
                     </button>
                   );
@@ -709,7 +713,6 @@ const ChatModule: React.FC<ChatModuleProps> = ({ build: forceBuild }) => {
               </button>
             )}
           </div>
-            <div className="absolute right-0 top-0 bottom-0 w-8 pointer-events-none" style={{ background: 'linear-gradient(to right, transparent, var(--gia-bg))' }} />
           </div>
           {buildMode && sandboxEnvReady === false && (
             <button type="button" onClick={() => useGiaStore.getState().setModule('settings')} className="flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-lg self-start transition-colors tap-feedback" style={{ background: 'var(--gia-surface-2)', color: 'var(--gia-muted)', border: '1px solid var(--gia-border)' }}>
@@ -730,7 +733,7 @@ const ChatModule: React.FC<ChatModuleProps> = ({ build: forceBuild }) => {
               style={{ background: 'var(--gia-surface-2)', color: 'var(--gia-text)', border: '1px solid var(--gia-border)' }}
             >
               <Sparkles size={10} />
-              <span className="font-semibold max-w-[80px] truncate">{activeSkill.name}</span>
+              <span className="font-semibold max-w-[140px] sm:max-w-[220px] truncate">{activeSkill.name}</span>
             </button>
           )}
           <UseLocalAIFlow open={showLocalAIFlow} onClose={() => setShowLocalAIFlow(false)} />

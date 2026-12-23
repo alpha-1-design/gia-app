@@ -68,12 +68,15 @@ const InAppBrowserPanel: React.FC = () => {
   const history = browserHistory ?? [];
 
   return (
-    <div
+    <motion.div
       className="fixed inset-0 z-[190] flex flex-col"
       role="dialog"
       aria-modal="true"
       aria-label="In-app browser"
       style={{ background: 'var(--gia-surface)' }}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
     >
       <motion.div
         className="shrink-0"
@@ -207,7 +210,7 @@ const InAppBrowserPanel: React.FC = () => {
           </div>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 };
 

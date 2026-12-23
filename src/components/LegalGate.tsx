@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useGiaStore } from '../store/useGiaStore';
 import { LEGAL_VERSION, needsLegalAcceptance } from '../utils/legal';
+import { Check } from 'lucide-react';
 import { LegalDocs } from './LegalDocs';
 
 /**
@@ -30,7 +31,7 @@ const LegalGate: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-title"
-      className="fixed inset-0 z-[240] flex flex-col p-4"
+      className="fixed inset-0 z-[240] flex flex-col p-4 animate-fade-in"
       style={{ background: 'var(--gia-bg)', paddingTop: 'max(16px, env(safe-area-inset-top))', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
     >
       <h1 id="legal-title" className="text-lg font-semibold mb-1" style={{ color: 'var(--gia-text)' }}>Before you start</h1>
@@ -46,30 +47,39 @@ const LegalGate: React.FC = () => {
           <button className="ml-2 underline" style={{ color: 'var(--gia-accent)' }} onClick={() => setDeclined(false)}>Go back</button>
         </p>
       ) : (
-        <div className="mt-3 shrink-0">
+        <div className="mt-3 shrink-0 pb-2">
           <label className="flex items-start gap-2 text-xs cursor-pointer mb-3" style={{ color: 'var(--gia-text)' }}>
             <input
               type="checkbox"
               checked={agreed}
               onChange={e => setAgreed(e.target.checked)}
-              className="mt-0.5"
-              style={{ accentColor: 'var(--gia-accent)' }}
+              className="sr-only"
             />
+            <span
+              aria-hidden="true"
+              className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors"
+              style={{
+                background: agreed ? 'var(--gia-accent)' : 'var(--gia-surface-3)',
+                borderColor: agreed ? 'var(--gia-accent)' : 'rgba(255,255,255,0.65)',
+              }}
+            >
+              {agreed && <Check size={12} style={{ color: '#000' }} strokeWidth={3} />}
+            </span>
             I have read the Privacy Policy and Terms of Service and I agree to them.
           </label>
           <div className="flex gap-2">
             <button
               onClick={decline}
               className="flex-1 py-3 rounded-xl text-sm"
-              style={{ background: 'var(--gia-surface-2)', color: 'var(--gia-muted)', border: '1px solid var(--gia-border)' }}
+              style={{ background: 'var(--gia-surface-3)', color: 'var(--gia-text)', border: '1px solid var(--gia-border-2)' }}
             >
               Decline
             </button>
             <button
               disabled={!agreed}
               onClick={() => useGiaStore.getState().acceptLegal(LEGAL_VERSION)}
-              className="flex-[2] py-3 rounded-xl text-sm font-semibold disabled:opacity-40"
-              style={{ background: 'var(--gia-accent)', color: '#000' }}
+              className="flex-[2] py-3 rounded-xl text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
+              style={{ background: '#a855f7', color: '#0b0b0d' }}
             >
               Agree and continue
             </button>

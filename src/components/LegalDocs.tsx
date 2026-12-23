@@ -36,7 +36,7 @@ export const LegalDocs: React.FC<{ initialTab?: LegalTab; className?: string }> 
       <div
         role="tabpanel"
         tabIndex={0}
-        className="flex-1 min-h-0 overflow-y-auto rounded-xl p-4 text-sm"
+        className="flex-1 min-h-0 overflow-y-auto rounded-xl p-4 pb-6 text-sm scroll-smooth"
         style={{ background: 'var(--gia-surface)', border: '1px solid var(--gia-border)', overscrollBehavior: 'contain' }}
       >
         <MarkdownRenderer content={tab === 'privacy' ? privacyMd : termsMd} />

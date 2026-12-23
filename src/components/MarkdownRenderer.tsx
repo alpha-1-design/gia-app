@@ -103,7 +103,7 @@ const inlineRender = (text: string, footnotes: Map<string, string>, sources: { u
     return nodes;
   }
 
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|~~[^~]+~~|==[^=]+==|\$\$[^$]+\$\$|\$[^$\s][^$]*?\$|!\[[^\]]*\]\([^)]+\)|\[\^[^\]]+\]|\[\d{1,2}\]|https?:\/\/[^\s<]+)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_|`[^`]+`|\[[^\]]+\]\([^)]+\)|~~[^~]+~~|==[^=]+==|\$\$[^$]+\$\$|\$[^$\s][^$]*?\$|!\[[^\]]*\]\([^)]+\)|\[\^[^\]]+\]|\[\d{1,2}\]|https?:\/\/[^\s<]+)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
       return <strong key={i}>{part.slice(2, -2)}</strong>;
@@ -112,6 +112,8 @@ const inlineRender = (text: string, footnotes: Map<string, string>, sources: { u
     if (part.startsWith('~~') && part.endsWith('~~') && part.length > 4)
       return <del key={i} style={{ color: 'var(--gia-muted)' }}>{part.slice(2, -2)}</del>;
     if (part.startsWith('*') && part.endsWith('*') && part.length >= 3)
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    if (part.startsWith('_') && part.endsWith('_') && part.length > 2)
       return <em key={i}>{part.slice(1, -1)}</em>;
     if (part.startsWith('`') && part.endsWith('`') && part.length >= 3)
       return <InlineCode key={i} code={part.slice(1, -1)} />;

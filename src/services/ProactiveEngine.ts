@@ -22,7 +22,7 @@ const MORNING_GREETINGS = [
 
 const AFTERNOON_GREETINGS = [
   { text: "Afternoon! Hope you're having a good one.", emoji: '☀️' },
-  { text: 'Hey! Hows your day going so far?', emoji: '✨' },
+  { text: "Hey! How's your day going so far?", emoji: '✨' },
   { text: "Afternoon check-in: what can I help with?", emoji: '🕐' },
 ];
 

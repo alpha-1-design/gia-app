@@ -37,6 +37,12 @@ describe('MarkdownRenderer — tables', () => {
   });
 });
 
+it('renders underscore emphasis without leaving markdown markers', () => {
+  const { container } = render(<MarkdownRenderer content="Last updated: _October 2026_" />);
+  expect(container.querySelector('em')?.textContent).toBe('October 2026');
+  expect(container.textContent).not.toContain('_');
+});
+
 describe('MarkdownRenderer — code, links, lists', () => {
   it('renders fenced code, inline code, links and lists', () => {
     const content = [
