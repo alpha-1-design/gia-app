@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+vi.mock('../ModelStore', async importOriginal => {
+  const actual = await importOriginal<typeof import('../ModelStore')>();
+  return { ...actual, isModelInstalled: vi.fn(async () => true) };
+});
 
 function fakeCacheStore(entries: Record<string, number>) {
   const store = new Map(Object.entries(entries));

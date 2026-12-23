@@ -1,15 +1,22 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Eye, Download, AlertTriangle, CheckCircle, Clock, RefreshCw, Sliders, ToggleLeft, BarChart3 } from 'lucide-react';
+import { Eye, Download, AlertTriangle, CheckCircle, Clock, RefreshCw, Sliders, ToggleLeft, BarChart3, Trash2 } from 'lucide-react';
 import { Switch } from '../ui/Switch';
 import VisionRouter from '../../services/vision/VisionRouter';
 import type { ModelStatusEntry, VisionRouterStats } from '../../services/vision/VisionRouter';
 
 // ── Types ───────────────────────────────────────────────────────────
 
-type ModelStatusKey = 'not_loaded' | 'loading' | 'ready' | 'error';
+type ModelStatusKey = 'not_loaded' | 'downloaded' | 'loading' | 'ready' | 'error';
+
+function formatBytes(bytes: number): string {
+  if (!bytes) return '0';
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
 
 const STATUS_CONFIG: Record<ModelStatusKey, { label: string; color: string; bg: string }> = {
   not_loaded: { label: 'Not Loaded', color: '#71717a', bg: 'rgba(113,113,122,0.1)' },
+  downloaded: { label: 'Downloaded', color: '#60a5fa', bg: 'rgba(96,165,250,0.1)' },
   loading:    { label: 'Loading',    color: '#fbbf24',  bg: 'rgba(251,191,36,0.1)' },
   ready:      { label: 'Ready',      color: '#34d399',  bg: 'rgba(52,211,153,0.1)' },
   error:      { label: 'Error',      color: '#f87171',  bg: 'rgba(248,113,113,0.1)' },
@@ -28,6 +35,9 @@ export const VisionSection: React.FC = () => {
   const [downloading, setDownloading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const installedBytes = Object.values(modelStatuses).reduce((sum, entry) => sum + (entry.downloadedBytes ?? 0), 0);
+  const formatMB = (bytes: number) => bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
   // ── Refresh data from router ──────────────────────────────────
   const refresh = useCallback(() => {
     setModelStatuses(router.getStatus());
@@ -39,6 +49,8 @@ export const VisionSection: React.FC = () => {
   useEffect(() => {
     refresh();
   }, [refresh, refreshKey]);
+
+  useEffect(() => router.onChange(refresh), [router, refresh]);
 
   // ── Handlers ──────────────────────────────────────────────────
   const [selectedModels, setSelectedModels] = useState<Record<string, boolean>>({});
@@ -56,6 +68,18 @@ export const VisionSection: React.FC = () => {
       refresh();
     }
   }, [router, refresh, downloadingModels]);
+
+  const handleDeleteModel = useCallback(async (modelId: string) => {
+    const entry = modelStatuses[modelId];
+    const bytes = entry.downloadedBytes ?? 0;
+    const label = modelId.replace('Xenova/', '');
+    const sizeText = bytes > 0 ? ` (${formatBytes(bytes)})` : '';
+    if (!window.confirm(`Delete ${label}? This frees ${sizeText} on this device and you'll need to download it again.`)) return;
+    try {
+      await router.deleteModel(modelId);
+    } catch { /* router records the error; refresh shows the result */ }
+    refresh();
+  }, [router, modelStatuses, refresh]);
 
   const handleDownloadSelected = useCallback(async () => {
     const toDownload = Object.entries(selectedModels)
@@ -142,6 +166,13 @@ export const VisionSection: React.FC = () => {
           <RefreshCw size={12} />
         </button>
       </div>
+      {installedBytes > 0 && (
+        <div className="px-3 py-2 rounded-xl text-[10px] flex items-center justify-between" style={{ background: 'var(--gia-surface-2)', border: '1px solid var(--gia-border)', color: 'var(--gia-muted)' }}>
+          <span>On-device vision storage</span>
+          <strong style={{ color: 'var(--gia-text)' }}>{formatMB(installedBytes)}</strong>
+        </div>
+      )}
+
       {/* Clear explanation that these models run on-device (downloaded locally) */}
       <div className="px-3 py-2 rounded-xl text-[11px] leading-relaxed" style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)', color: '#a5b4fc' }}>
         <p className="font-medium mb-1">📱 On-Device Vision Models</p>
@@ -205,30 +236,57 @@ export const VisionSection: React.FC = () => {
                       {entry.status === 'loading' && <RefreshCw size={8} className="animate-spin" />}
                       {cfg.label}
                     </span>
+                    {entry.progress && entry.status === 'loading' && (
+                      <span className="block mt-1">
+                        <span className="block h-1 w-full overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                          <span
+                            className="block h-full rounded-full transition-all"
+                            style={{ width: `${entry.progress.percent}%`, background: '#a855f7' }}
+                          />
+                        </span>
+                        <span className="mt-0.5 block text-[8px]" style={{ color: 'var(--gia-muted-2)' }}>
+                          {entry.progress.percent}% · {formatMB(entry.progress.loaded)} / {formatMB(entry.progress.total)}
+                        </span>
+                      </span>
+                    )}
                     {entry.error && (
-                      <span className="block text-[8px] mt-0.5" style={{ color: '#f87171' }}>
+                      <span className="block text-[8px] mt-0.5 break-words" style={{ color: '#f87171' }}>
                         {entry.error}
                       </span>
                     )}
                   </td>
                   <td className="py-1.5 pl-2 text-right" style={{ color: 'var(--gia-muted-2)' }}>
-                    {entry.downloadSizeEstimate}
+                    {entry.downloadedBytes && entry.totalBytes
+                      ? `${formatMB(entry.downloadedBytes)} / ${formatMB(entry.totalBytes)}`
+                      : entry.downloadSizeEstimate}
                   </td>
                   <td className="py-1.5 pl-2 text-right">
-                    {entry.status !== 'ready' && (
+                    <div className="flex items-center justify-end gap-1">
+                      {entry.status !== 'ready' && (
+                        <button
+                          onClick={() => handleDownloadModel(modelId)}
+                          disabled={isDownloading}
+                          className="px-2 py-1 rounded text-[9px] font-medium transition-all"
+                          style={{
+                            background: isDownloading ? 'var(--gia-bg-2)' : 'rgba(168,85,247,0.1)',
+                            color: isDownloading ? 'var(--gia-muted)' : '#a855f7',
+                            border: `1px solid ${isDownloading ? 'var(--gia-border)' : 'rgba(168,85,247,0.2)'}`,
+                          }}
+                        >
+                          {isDownloading ? '...' : entry.status === 'downloaded' ? 'Load' : 'Download'}
+                        </button>
+                      )}
                       <button
-                        onClick={() => handleDownloadModel(modelId)}
+                        onClick={() => handleDeleteModel(modelId)}
                         disabled={isDownloading}
-                        className="px-2 py-1 rounded text-[9px] font-medium transition-all"
-                        style={{
-                          background: isDownloading ? 'var(--gia-bg-2)' : 'rgba(168,85,247,0.1)',
-                          color: isDownloading ? 'var(--gia-muted)' : '#a855f7',
-                          border: `1px solid ${isDownloading ? 'var(--gia-border)' : 'rgba(168,85,247,0.2)'}`,
-                        }}
+                        title="Delete model files"
+                        aria-label={`Delete ${modelId}`}
+                        className="p-1 rounded text-[9px] transition-all"
+                        style={{ color: '#f87171', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)' }}
                       >
-                        {isDownloading ? '...' : 'Download'}
+                        <Trash2 size={10} />
                       </button>
-                    )}
+                    </div>
                   </td>
                 </tr>
               );

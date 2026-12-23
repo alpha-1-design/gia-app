@@ -1,19 +1,23 @@
 import { logger } from '../../utils/logger';
 import GiaBrain from '../GiaBrain';
 import visionService from '../VisionService';
+import { deleteModelFiles, downloadModelFiles, getModelSizeSync, isModelDownloadedLocally, isModelInstalled, type ModelDownloadProgress } from '../ModelStore';
 import type { BrainRequest } from '../providers/types';
 
 // ── Types ───────────────────────────────────────────────────────────
 
 export type VisionTask = 'caption' | 'ocr' | 'detect' | 'classify';
 
-export type ModelStatus = 'not_loaded' | 'loading' | 'ready' | 'error';
+export type ModelStatus = 'not_loaded' | 'downloaded' | 'loading' | 'ready' | 'error';
 
 export interface ModelStatusEntry {
   status: ModelStatus;
   modelId: string;
   downloadSizeEstimate: string;
   error?: string;
+  progress?: { percent: number; loaded: number; total: number };
+  downloadedBytes?: number;
+  totalBytes?: number;
 }
 
 export interface ProcessedImageResult {
@@ -86,6 +90,7 @@ class VisionRouter {
   /** Latency accumulators for rolling average. */
   private _localLatencyTotal = 0;
   private _providerLatencyTotal = 0;
+  private _listeners = new Set<() => void>();
 
   private constructor() {
     // Initialise status for every known model
@@ -106,6 +111,16 @@ class VisionRouter {
   }
 
   // ── Public API ──────────────────────────────────────────────────
+
+  /** Subscribe to status/progress changes so UI can render live progress. */
+  onChange(cb: () => void): () => void {
+    this._listeners.add(cb);
+    return () => { this._listeners.delete(cb); };
+  }
+
+  private _emit(): void {
+    this._listeners.forEach(cb => { try { cb(); } catch { /* ignore */ } });
+  }
 
   /**
    * Return current status for all vision models.
@@ -146,9 +161,36 @@ class VisionRouter {
       throw new Error(`Unknown vision task: ${task}`);
     }
 
-    // Mark loading if not already
-    if (this.modelStatus[localModel.id]?.status === 'not_loaded') {
-      this.modelStatus[localModel.id] = { ...this.modelStatus[localModel.id], status: 'loading' };
+    // Ensure the pipeline and its files are present before the first pass.
+    const preStatus = this.modelStatus[localModel.id];
+    if (preStatus?.status !== 'ready' && preStatus?.status !== 'loading') {
+      this.modelStatus[localModel.id] = { ...preStatus, status: 'loading' };
+      this._emit();
+      try {
+        if (!(await isModelInstalled(localModel.id))) {
+          await downloadModelFiles(localModel.id, {
+            kind: 'vision',
+            onProgress: (progress: ModelDownloadProgress) => {
+              this.modelStatus[localModel.id] = {
+                ...this.modelStatus[localModel.id],
+                status: 'loading',
+                progress: { percent: progress.percent, loaded: progress.loaded, total: progress.total },
+                downloadedBytes: progress.loaded,
+                totalBytes: progress.total,
+              };
+              this._emit();
+            },
+          });
+        }
+        await visionService.ensureModel(localModel.task, localModel.id);
+      } catch (err) {
+        this.modelStatus[localModel.id] = {
+          ...this.modelStatus[localModel.id],
+          status: 'error',
+          error: err instanceof Error ? err.message : 'Load failed',
+        };
+        this._emit();
+      }
     }
 
     const localStart = performance.now();
@@ -206,26 +248,14 @@ class VisionRouter {
    * Updates status as each model is loaded.
    */
   async downloadAllModels(): Promise<void> {
-    const results = await Promise.allSettled(
-      LOCAL_MODELS.map(async (m) => {
-        this.modelStatus[m.id] = { ...this.modelStatus[m.id], status: 'loading' };
-        try {
-          // Trigger lazy-loading in VisionService by calling a method that uses the pipeline
-          const pipe = await this._getPipeline(m.task);
-          this.modelStatus[m.id] = { ...this.modelStatus[m.id], status: pipe ? 'ready' : 'error' };
-        } catch (err) {
-          this.modelStatus[m.id] = {
-            ...this.modelStatus[m.id],
-            status: 'error',
-            error: err instanceof Error ? err.message : 'Load failed',
-          };
-        }
-      }),
-    );
-
-    const loaded = results.filter(r => r.status === 'fulfilled').length;
-    const failed = results.filter(r => r.status === 'rejected').length;
-    logger.log(`[VisionRouter] Download models: ${loaded} loaded, ${failed} failed`);
+    // Sequential: these are large files and concurrent downloads can exhaust
+    // mobile memory or stall the connection. Progress is per model.
+    for (const m of LOCAL_MODELS) {
+      // eslint-disable-next-line no-await-in-loop
+      await this.downloadModel(m.id);
+    }
+    this._emit();
+    logger.log(`[VisionRouter] Download models complete`);
   }
 
   /**
@@ -237,16 +267,63 @@ class VisionRouter {
       logger.error(`[VisionRouter] Unknown model: ${modelId}`);
       return;
     }
-    this.modelStatus[modelId] = { ...this.modelStatus[modelId], status: 'loading' };
+    this.modelStatus[modelId] = { ...this.modelStatus[modelId], status: 'loading', progress: undefined };
+    this._emit();
     try {
-      const pipe = await this._getPipeline(model.task);
-      this.modelStatus[modelId] = { ...this.modelStatus[modelId], status: pipe ? 'ready' : 'error' };
+      if (!(await isModelInstalled(modelId))) {
+        await downloadModelFiles(modelId, {
+          kind: 'vision',
+          onProgress: (progress: ModelDownloadProgress) => {
+            this.modelStatus[modelId] = {
+              ...this.modelStatus[modelId],
+              status: 'loading',
+              progress: { percent: progress.percent, loaded: progress.loaded, total: progress.total },
+              downloadedBytes: progress.loaded,
+              totalBytes: progress.total,
+            };
+            this._emit();
+          },
+        });
+      }
+      const pipe = await visionService.ensureModel(model.task, modelId);
+      this.modelStatus[modelId] = {
+        ...this.modelStatus[modelId],
+        status: pipe ? 'ready' : 'error',
+        progress: undefined,
+        downloadedBytes: await this._modelSize(modelId),
+        totalBytes: await this._modelSize(modelId),
+      };
+      if (!pipe) throw new Error('Pipeline did not load');
     } catch (err) {
       this.modelStatus[modelId] = {
         ...this.modelStatus[modelId],
         status: 'error',
         error: err instanceof Error ? err.message : 'Load failed',
       };
+    }
+    this._emit();
+  }
+
+  async deleteModel(modelId: string): Promise<number> {
+    const model = LOCAL_MODELS.find(m => m.id === modelId);
+    if (!model) return 0;
+    visionService.unloadModel(model.task, modelId);
+    const bytes = await deleteModelFiles(modelId);
+    this.modelStatus[modelId] = {
+      status: 'not_loaded',
+      modelId,
+      downloadSizeEstimate: model.downloadSize,
+    };
+    this._emit();
+    return bytes;
+  }
+
+  private async _modelSize(modelId: string): Promise<number> {
+    try {
+      const manifest = await import('../ModelStore').then(m => m.getModelManifest(modelId));
+      return Object.values(manifest?.files ?? {}).filter(f => f.status === 'complete').reduce((sum, f) => sum + f.size, 0);
+    } catch {
+      return 0;
     }
   }
 
@@ -267,27 +344,21 @@ class VisionRouter {
       })();
 
       if (isReady && entry.status !== 'error') {
-        this.modelStatus[m.id] = { ...entry, status: 'ready' };
+        this.modelStatus[m.id] = { ...entry, status: 'ready', progress: undefined };
       } else if (!isReady && entry.status !== 'loading' && entry.status !== 'error') {
-        this.modelStatus[m.id] = { ...entry, status: 'not_loaded' };
+        const installed = isModelDownloadedLocally(m.id);
+        this.modelStatus[m.id] = {
+          ...entry,
+          status: installed ? 'downloaded' : 'not_loaded',
+          progress: undefined,
+          downloadedBytes: installed ? getModelSizeSync(m.id) : 0,
+          totalBytes: installed ? getModelSizeSync(m.id) : 0,
+        };
       }
     }
   }
 
-  private async _getPipeline(task: VisionTask): Promise<unknown> {
-    switch (task) {
-      case 'caption':
-        // Trigger loading by calling describe on a minimal dummy;
-        // the pipeline will be cached internally.
-        return (visionService as unknown as { loadPipeline?: (task: string, model: string) => unknown }).loadPipeline?.('image-to-text', 'Xenova/vit-gpt2-image-captioning');
-      case 'ocr':
-        return (visionService as unknown as { loadPipeline?: (task: string, model: string) => unknown }).loadPipeline?.('image-to-text', 'Xenova/trocr-base-printed');
-      case 'detect':
-        return (visionService as unknown as { loadPipeline?: (task: string, model: string) => unknown }).loadPipeline?.('object-detection', 'Xenova/detr-resnet-50');
-      case 'classify':
-        return (visionService as unknown as { loadPipeline?: (task: string, model: string) => unknown }).loadPipeline?.('image-classification', 'Xenova/resnet-50');
-    }
-  }
+
 
   private async _runLocal(
     imageUrl: string,

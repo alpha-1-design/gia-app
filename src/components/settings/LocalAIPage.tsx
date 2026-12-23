@@ -19,10 +19,11 @@ export const LocalAIPage: React.FC<{ onBack: () => void }> = ({ onBack }) => (
             <li>3B Ultra (~6GB) — Most capable, complex instructions</li>
           </ul>
         </li>
-        <li><strong style={{ color: '#22c55e' }}>Vision Recognition</strong> — Enable on-device image analysis. GIA can describe images, read text from photos, and recognise objects. Useful for Circle-to-Search and screenshots. Uses a quantised vision model (~200MB).</li>
+        <li><strong style={{ color: '#22c55e' }}>Vision Recognition</strong> — Enable on-device image analysis. GIA can describe images, read text from photos, and recognise objects. Useful for Circle-to-Search and screenshots. Per-process models: captioning/OCR ~340MB, object detection ~170MB, classification ~100MB — each downloads separately and only when a feature needs it.</li>
       </ul>
       <p className="mt-2 text-[10px]" style={{ color: 'var(--gia-muted-2)' }}>
         Tip: Start with Qwen2.5 0.5B if you're trying local AI for the first time — it downloads fastest (~1GB) and gives you a feel for the experience. Once downloaded, remember to switch your provider in Engine Room. Vision is separate from the LLM and can be used alongside any provider.
+        <p className="mt-2"><strong>Downloads resume and are verified.</strong> Each model file is checked by size after download, and a failed or dropped download keeps what finished and asks for only the rest. Unloading a model frees memory but keeps its files, so the next load is instant; Delete removes the files and frees the storage.</p>
       </p>
     </div>
 

@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger';
+import { downloadModelFiles, isModelInstalled, type ModelDownloadProgress } from './ModelStore';
 
 function supportsWasmThreads(): boolean {
   try {
@@ -82,6 +83,12 @@ class VisionService {
     }
     this._loading.add(key);
     try {
+      // Make sure every file the pipeline needs is present before the first
+      // forward pass. A previous failure keeps completed files and resumes the
+      // rest instead of re-downloading the whole model on the next launch.
+      if (!(await isModelInstalled(modelId))) {
+        await downloadModelFiles(modelId, { kind: 'vision' });
+      }
       const mod = await import('@huggingface/transformers');
       const { env, pipeline } = mod as { env?: { backends?: { onnx?: { wasm?: { numThreads?: number } } } }; pipeline: (task: string, modelId: string) => Promise<unknown> };
       if (!supportsWasmThreads() && env?.backends?.onnx?.wasm) {
@@ -101,6 +108,26 @@ class VisionService {
 
   ready(task: string, modelId: string): boolean {
     return this.pipelineCache.has(`${task}:${modelId}`);
+  }
+
+  /** Load a vision pipeline, downloading/verifying its files first. */
+  async ensureModel(
+    task: string,
+    modelId: string,
+    onProgress?: (progress: ModelDownloadProgress) => void,
+  ): Promise<unknown> {
+    if (this.ready(task, modelId)) return this.pipelineCache.get(`${task}:${modelId}`);
+    if (!(await isModelInstalled(modelId))) {
+      await downloadModelFiles(modelId, { kind: 'vision', onProgress });
+    }
+    return this.loadPipeline(task, modelId);
+  }
+
+  /** Release one model's pipeline from memory (files remain unless deleted). */
+  unloadModel(task: string, modelId: string): void {
+    this.pipelineCache.delete(`${task}:${modelId}`);
+    this._loading.delete(`${task}:${modelId}`);
+    logger.log(`[VisionService] Unloaded ${modelId}`);
   }
 
   isCaptionReady() { return this.ready('image-to-text', this._captionModelId); }

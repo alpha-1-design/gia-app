@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger';
+import { deleteModelFiles, downloadModelFiles, isModelInstalled, manifestKey, type ModelDownloadProgress } from './ModelStore';
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -95,6 +96,9 @@ class LocalLLMService {
   /** Download progress per model. */
   private _progress: Record<string, DownloadProgress> = {};
 
+  /** Last manager error, surfaced alongside the load error. */
+  private _downloadError: Record<string, string> = {};
+
   private _statusCallbacks: Set<(modelId: string, state: LocalLLMState) => void> = new Set();
 
   /** Callbacks for progress updates. */
@@ -182,6 +186,20 @@ class LocalLLMService {
 
     this._loadPromise = (async () => {
       try {
+        // Verify/populate the on-disk file set before asking Transformers.js
+        // for the pipeline. A reload after a failed network drop now keeps
+        // every file that already landed and resumes the missing ones.
+        if (!(await isModelInstalled(modelId))) {
+          this._setStatus(modelId, 'loading');
+          await downloadModelFiles(modelId, {
+            kind: 'llm',
+            onProgress: (progress: ModelDownloadProgress) => {
+              this._publishProgress(modelId, progress);
+            },
+          });
+          this.markDownloaded(modelId);
+        }
+
         const mod = await import('@huggingface/transformers');
         const hfToken = typeof window !== 'undefined' ? localStorage.getItem('gia:vision:hfToken') || undefined : undefined;
         const pipe = await mod.pipeline('text-generation', modelId, {
@@ -205,10 +223,12 @@ class LocalLLMService {
         this._setStatus(modelId, 'ready');
         this.markDownloaded(modelId);
         delete this._progress[modelId];
+        delete this._downloadError[modelId];
         logger.log(`[LocalLLM] Loaded ${modelId}`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unknown error';
         logger.error(`[LocalLLM] Failed to load ${modelId}:`, err);
+        this._downloadError[modelId] = msg;
         this._setStatus(modelId, 'error', msg);
         delete this._progress[modelId];
         throw err;
@@ -313,6 +333,41 @@ class LocalLLMService {
     this._unload();
   }
 
+  /** Remove the model's files and cached pipeline assets. Returns bytes freed. */
+  async deleteModel(modelId: LocalModelId): Promise<number> {
+    if (this._loadedModel === modelId) this._unload();
+    const bytes = await deleteModelFiles(modelId);
+    this._setStatus(modelId, 'not_loaded');
+    delete this._progress[modelId];
+    delete this._downloadError[modelId];
+    return bytes;
+  }
+
+  /** Re-read disk state after a reload/external eviction. */
+  async refreshStatus(): Promise<Record<string, LocalLLMState>> {
+    const entries = await Promise.all(LOCAL_LLM_MODELS.map(async model => {
+      const current = this._status[model.id];
+      if (current?.status === 'ready' || current?.status === 'loading') return current;
+      const installed = await isModelInstalled(model.id);
+      return {
+        status: installed ? 'downloaded' : 'not_loaded',
+        modelId: model.id,
+      } as LocalLLMState;
+    }));
+    this._status = Object.fromEntries(entries.map(e => [e.modelId, e])) as Record<LocalModelId, LocalLLMState>;
+    return this.getStatus();
+  }
+
+  private _publishProgress(modelId: LocalModelId, progress: ModelDownloadProgress): void {
+    this._progress[modelId] = {
+      loaded: progress.loaded,
+      total: progress.total,
+      percent: progress.percent,
+      file: progress.file,
+    };
+    this._progressCallbacks.forEach(cb => cb(modelId, this._progress[modelId]));
+  }
+
   // ── Private ─────────────────────────────────────────────────────
 
   private _unload(): void {
@@ -342,8 +397,22 @@ class LocalLLMService {
   getDownloadedModels(): LocalModelId[] {
     if (typeof localStorage === 'undefined') return [];
     try {
-      const value = JSON.parse(localStorage.getItem('gia:local-llm:downloaded') || '[]');
-      return Array.isArray(value) ? value.filter((id): id is LocalModelId => LOCAL_LLM_MODELS.some(model => model.id === id)) : [];
+      const legacy = JSON.parse(localStorage.getItem('gia:local-llm:downloaded') || '[]');
+      const ids = new Set<LocalModelId>(
+        Array.isArray(legacy) ? legacy.filter((id): id is LocalModelId => LOCAL_LLM_MODELS.some(model => model.id === id)) : [],
+      );
+      // Manifests are the durable record; the legacy list is kept for older
+      // builds that predated the manifest store.
+      for (const model of LOCAL_LLM_MODELS) {
+        const raw = localStorage.getItem(manifestKey(model.id));
+        if (!raw) continue;
+        try {
+          const manifest = JSON.parse(raw) as { files?: Record<string, { status?: string }> };
+          const complete = manifest.files && Object.values(manifest.files).length > 0 && Object.values(manifest.files).every(f => f.status === 'complete');
+          if (complete) ids.add(model.id);
+        } catch { /* ignore malformed manifest */ }
+      }
+      return [...ids];
     } catch {
       return [];
     }

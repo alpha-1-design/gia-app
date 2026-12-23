@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger';
+import { deleteModelFiles, downloadModelFiles, isModelInstalled, type ModelDownloadProgress } from './ModelStore';
 
 export type WhisperModelId = 'Xenova/whisper-tiny.en' | 'Xenova/whisper-base.en';
 
@@ -93,6 +94,21 @@ class WhisperService {
     this.emit();
 
     try {
+      if (!(await isModelInstalled(modelId))) {
+        await downloadModelFiles(modelId, {
+          kind: 'speech',
+          onProgress: (progress: ModelDownloadProgress) => {
+            this._progress = {
+              percent: progress.percent,
+              loadedBytes: progress.loaded,
+              totalBytes: progress.total,
+              file: progress.file ?? '',
+            };
+            this.emit();
+          },
+        });
+      }
+
       const mod = await import('@huggingface/transformers');
       this.transcriber = await mod.pipeline('automatic-speech-recognition', modelId, {
         dtype: 'q4',
@@ -134,6 +150,17 @@ class WhisperService {
     this.emit();
   }
 
+  /** Remove the model from memory and disk. Returns bytes freed. */
+  async deleteModel(): Promise<number> {
+    await this.unload();
+    const bytes = await deleteModelFiles(this._modelId);
+    this._error = '';
+    this.files.clear();
+    this._progress = IDLE_PROGRESS;
+    this.emit();
+    return bytes;
+  }
+
   private async matchingCacheEntries(): Promise<{ cache: Cache; requests: Request[] } | null> {
     if (typeof caches === 'undefined') return null;
     if (!(await caches.has(CACHE_KEY))) return null;
@@ -163,29 +190,7 @@ class WhisperService {
     }
   }
 
-  /**
-   * Remove the model from memory AND delete its downloaded files, so the next
-   * download starts clean. Returns how many bytes were freed.
-   */
-  async deleteModel(): Promise<number> {
-    await this.unload();
-    this._error = '';
-    this.files.clear();
-    let freed = 0;
-    try {
-      const found = await this.matchingCacheEntries();
-      if (found) {
-        freed = await this.getCachedBytes();
-        await Promise.all(found.requests.map(r => found.cache.delete(r)));
-      }
-    } catch (err) {
-      logger.error('[Whisper] Failed to delete cached model:', err);
-      throw err;
-    } finally {
-      this.emit();
-    }
-    return freed;
-  }
+
 }
 
 export default WhisperService.getInstance();

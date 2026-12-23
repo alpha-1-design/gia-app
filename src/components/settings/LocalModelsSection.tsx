@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Download, AlertTriangle, CheckCircle, RefreshCw, Cpu, HardDrive, Zap, XCircle, ShieldAlert, Info } from 'lucide-react';
+import { Download, AlertTriangle, CheckCircle, RefreshCw, Cpu, HardDrive, Zap, XCircle, ShieldAlert, Info, Trash2 } from 'lucide-react';
 import { logger } from '../../utils/logger';
 import LocalLLMService, { LOCAL_LLM_MODELS, type LocalModelId, type LocalLLMState, type DownloadProgress } from '../../services/LocalLLMService';
 import { detectDeviceCapabilities, checkModelCompatibility, recommendModel, type DeviceCapabilities } from '../../services/DeviceCapabilities';
+import { getModelSize } from '../../services/ModelStore';
 
 type ModelStatusKey = 'not_loaded' | 'downloaded' | 'loading' | 'ready' | 'error';
 
@@ -34,6 +35,7 @@ export const LocalModelsSection: React.FC = () => {
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeModelId, setActiveModelId] = useState<LocalModelId | null>(() => service.getLoadedModel());
+  const [sizes, setSizes] = useState<Record<string, number>>({});
 
   const refresh = useCallback(() => {
     setStatuses(service.getStatus());
@@ -41,8 +43,21 @@ export const LocalModelsSection: React.FC = () => {
   }, [service]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh, refreshKey]);
+    let active = true;
+    service.refreshStatus().then(() => { if (active) refresh(); });
+    return () => { active = false; };
+  }, [refresh]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all(LOCAL_LLM_MODELS.map(async model => [model.id, await getModelSize(model.id)] as const))
+      .then(entries => {
+        if (!active) return;
+        setSizes(Object.fromEntries(entries));
+      })
+      .catch(() => { /* sizes are best-effort */ });
+    return () => { active = false; };
+  }, [refreshKey, statuses]);
 
   // Detect device capabilities (RAM, storage, CPU, GPU) on mount.
   useEffect(() => {
@@ -86,6 +101,20 @@ export const LocalModelsSection: React.FC = () => {
     setActiveModelId(null);
     refresh();
   }, [service, refresh]);
+
+  const handleDeleteModel = useCallback(async (modelId: LocalModelId) => {
+    const size = sizes[modelId] ?? 0;
+    const label = LOCAL_LLM_MODELS.find(m => m.id === modelId)?.label ?? modelId;
+    const sizeText = size > 0 ? ` (${size > 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`})` : '';
+    if (!window.confirm(`Delete ${label}${sizeText}? This frees the downloaded files and you'll need to download them again.`)) return;
+    try {
+      await service.deleteModel(modelId);
+    } catch (err) {
+      logger.error('[LocalModelsSection] Delete failed:', err);
+    }
+    setSizes(prev => { const next = { ...prev }; delete next[modelId]; return next; });
+    refresh();
+  }, [service, sizes, refresh]);
 
   return (
     <div className="gia-card p-4" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -211,6 +240,9 @@ export const LocalModelsSection: React.FC = () => {
                 <span className="flex items-center gap-1"><Zap size={9} /> {model.parameters} params</span>
                 <span className="flex items-center gap-1"><Download size={9} /> {model.downloadSize}</span>
                 <span className="flex items-center gap-1"><HardDrive size={9} /> {model.ramEstimate} RAM</span>
+                {(state?.status === 'downloaded' || state?.status === 'ready') && sizes[model.id] > 0 && (
+                  <span className="flex items-center gap-1 ml-auto" style={{ color: '#60a5fa' }}><HardDrive size={9} /> {formatBytes(sizes[model.id])} stored</span>
+                )}
               </div>
 
               {/* Compatibility warnings */}
@@ -306,6 +338,16 @@ export const LocalModelsSection: React.FC = () => {
                     )}
                   </button>
                 )}
+                <button
+                  onClick={() => handleDeleteModel(model.id)}
+                  disabled={isLoading}
+                  title="Delete downloaded model"
+                  aria-label={`Delete ${model.label}`}
+                  className="ml-auto flex items-center gap-1 self-start px-2 py-1.5 rounded text-[10px] font-medium transition-colors"
+                  style={{ background: 'rgba(248,113,113,0.08)', color: '#f87171', border: '1px solid rgba(248,113,113,0.15)' }}
+                >
+                  <Trash2 size={10} /> Delete
+                </button>
               </div>
             </div>
           );
