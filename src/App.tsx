@@ -203,10 +203,10 @@ const App: React.FC = () => {
         registerAllTools();
         const report = await runDiagnostics();
         if (cancelled || !report) return;
-        const { batteryLevel, storageFree, networkStatus } = report.system;
         const { connected, name } = report.provider;
-        const capCount = Object.values(report.capabilities).filter(Boolean).length;
-        addNotification(`⚙️ First-run check: battery ${batteryLevel}%, storage ${storageFree}, ${networkStatus}, provider ${connected ? `ready (${name})` : 'not configured'}, ${capCount} capabilities, ${report.tools.total} tools`);
+        addNotification(connected
+          ? `GIA is ready${name ? ` · ${name}` : ''}.`
+          : 'GIA is ready. Connect a model to start chatting.');
         logger.log('[FirstLaunch] Diagnostics complete', report);
       } catch (e) {
         logger.warn('[FirstLaunch] Diagnostics failed:', e);
