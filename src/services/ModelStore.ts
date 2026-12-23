@@ -1,4 +1,5 @@
 import { logger } from '../utils/logger';
+import { BackgroundDownload, isNativeDownloadBackground } from './BackgroundDownload';
 
 /**
  * Persistent, resumable model download store.
@@ -50,6 +51,7 @@ export interface DownloadModelOptions {
   force?: boolean;
   concurrency?: number;
   kind?: ModelKind;
+  background?: boolean;
 }
 
 const CACHE_KEY = 'transformers-cache';
@@ -336,6 +338,7 @@ export async function downloadModelFiles(
     force = false,
     concurrency = CONCURRENCY_DEFAULT,
     kind = 'llm',
+    background = false,
   } = options;
 
   if (signal?.aborted) throw new DOMException('Download aborted', 'AbortError');
@@ -411,46 +414,93 @@ export async function downloadModelFiles(
     return manifest;
   }
 
-  const errors: string[] = [];
-  await mapLimit(pending, Math.max(1, concurrency), async file => {
-    if (signal?.aborted) throw new DOMException('Download aborted', 'AbortError');
-    const entry = manifest!.files[file.path];
-    if (entry.status === 'complete') return;
+  let backgroundStarted = false;
+  const startBackground = async () => {
+    if (!background || backgroundStarted) return;
+    backgroundStarted = true;
     try {
-      const res = await fetch(entry.url, { signal, cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status} for ${file.path}`);
-      const blob = await res.blob();
-      if (blob.size !== file.size) {
-        // Some hosts omit content-length or serve a compressed variant; trust
-        // the body but record the real size so the next check is honest.
-        entry.size = blob.size;
+      if (isNativeDownloadBackground()) {
+        await BackgroundDownload.start({ modelId, label: 'GIA model', total: manifest.totalBytes });
       }
-      if (cache) await cachePut(cache, entry.url, blob, res.headers.get('content-type') || '');
-      entry.status = 'complete';
-      entry.updatedAt = Date.now();
-      manifest!.downloadedBytes = Object.values(manifest!.files)
-        .filter(f => f.status === 'complete')
-        .reduce((sum, f) => sum + f.size, 0);
-      manifest!.totalBytes = Object.values(manifest!.files)
-        .reduce((sum, f) => sum + f.size, 0);
-      manifest!.updatedAt = Date.now();
-      writeManifest(manifest);
-      emit(onProgress, snapshot(modelId, 'downloading', manifest, file.path));
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') throw err;
-      entry.status = 'error';
-      entry.updatedAt = Date.now();
-      manifest!.updatedAt = Date.now();
-      writeManifest(manifest);
-      errors.push(`${file.path}: ${err instanceof Error ? err.message : String(err)}`);
-      logger.warn(`[ModelStore] Failed to download ${file.path}:`, err);
+      logger.warn('[ModelStore] Could not start download notification service', err);
     }
-  });
+  };
+
+  const updateBackground = (file?: string) => {
+    if (!backgroundStarted) return;
+    BackgroundDownload.progress({
+      loaded: manifest.downloadedBytes,
+      total: manifest.totalBytes,
+      file,
+    }).catch(() => { /* notification is best-effort */ });
+  };
+
+  const finishBackground = async (ok: boolean, error?: string) => {
+    if (!backgroundStarted) return;
+    try {
+      if (ok) {
+        await BackgroundDownload.complete({ total: manifest.totalBytes });
+      } else {
+        await BackgroundDownload.fail({ message: error ?? 'Download failed' });
+      }
+    } catch (err) {
+      logger.warn('[ModelStore] Could not update download notification', err);
+    }
+  };
+
+  await startBackground();
+  const errors: string[] = [];
+
+  try {
+    await mapLimit(pending, Math.max(1, concurrency), async file => {
+      if (signal?.aborted) throw new DOMException('Download aborted', 'AbortError');
+      const entry = manifest!.files[file.path];
+      if (entry.status === 'complete') return;
+      try {
+        const res = await fetch(entry.url, { signal, cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${file.path}`);
+        const blob = await res.blob();
+        if (blob.size !== file.size) {
+          // Some hosts omit content-length or serve a compressed variant; trust
+          // the body but record the real size so the next check is honest.
+          entry.size = blob.size;
+        }
+        if (cache) await cachePut(cache, entry.url, blob, res.headers.get('content-type') || '');
+        entry.status = 'complete';
+        entry.updatedAt = Date.now();
+        manifest!.downloadedBytes = Object.values(manifest!.files)
+          .filter(f => f.status === 'complete')
+          .reduce((sum, f) => sum + f.size, 0);
+        manifest!.totalBytes = Object.values(manifest!.files)
+          .reduce((sum, f) => sum + f.size, 0);
+        manifest!.updatedAt = Date.now();
+        writeManifest(manifest);
+        updateBackground(file.path);
+        emit(onProgress, snapshot(modelId, 'downloading', manifest, file.path));
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') throw err;
+        entry.status = 'error';
+        entry.updatedAt = Date.now();
+        manifest!.updatedAt = Date.now();
+        writeManifest(manifest);
+        errors.push(`${file.path}: ${err instanceof Error ? err.message : String(err)}`);
+        logger.warn(`[ModelStore] Failed to download ${file.path}:`, err);
+      }
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    await finishBackground(false, message);
+    throw err;
+  }
 
   if (errors.length > 0) {
+    await finishBackground(false, errors[0]);
     emit(onProgress, snapshot(modelId, 'checking', manifest, undefined, errors[0]));
     throw new Error(`Model download incomplete: ${errors.join('; ')}`);
   }
+
+  await finishBackground(true);
 
   manifest.updatedAt = Date.now();
   writeManifest(manifest);

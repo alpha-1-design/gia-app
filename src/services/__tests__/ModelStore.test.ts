@@ -7,6 +7,18 @@ import {
   isModelInstalled,
 } from '../ModelStore';
 
+const background = vi.hoisted(() => ({
+  start: vi.fn(async () => undefined),
+  progress: vi.fn(async () => undefined),
+  complete: vi.fn(async () => undefined),
+  fail: vi.fn(async () => undefined),
+}));
+
+vi.mock('../BackgroundDownload', () => ({
+  BackgroundDownload: background,
+  isNativeDownloadBackground: () => true,
+}));
+
 interface CacheEntry {
   text: string;
   type: string;
@@ -152,6 +164,35 @@ describe('ModelStore', () => {
     expect(manifest.files['onnx/model.onnx'].status).toBe('complete');
     // The complete config was not downloaded twice.
     expect(attempts[Object.keys(attempts).find(u => u.includes('config.json'))!]).toBe(1);
+  });
+
+  it('starts and updates the native download notification', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/models/')) {
+        return tree([
+          { path: 'config.json', size: 10 },
+          { path: 'onnx/model.onnx', size: 100 },
+        ]);
+      }
+      return fileResponse(url.includes('model.onnx') ? 100 : 10);
+    }));
+
+    await downloadModelFiles('test/model', { background: true });
+
+    expect(background.start).toHaveBeenCalledWith({
+      modelId: 'test/model',
+      label: 'GIA model',
+      total: 110,
+    });
+    expect(background.progress.mock.calls.length).toBeGreaterThan(0);
+    const lastProgress = background.progress.mock.calls.at(-1) as [any] | undefined;
+    expect(lastProgress?.[0]).toMatchObject({
+      loaded: 110,
+      total: 110,
+    });
+    expect(background.complete).toHaveBeenCalledWith({ total: 110 });
+    expect(background.fail).not.toHaveBeenCalled();
   });
 
   it('deletes the model and its cache entries', async () => {

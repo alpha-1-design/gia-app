@@ -10,7 +10,7 @@ const orbActTool: Tool = {
   id: 'orb_act',
   name: 'orb_act',
   description:
-    'Control the phone screen directly: tap by visible text or coordinates, scroll, open an app, press back, or send the user the current screen capture. Executes via the GIA accessibility service / floating orb bridge. Use this after capturing screen content when the user asks you to interact with the phone.',
+    'Control the phone screen directly: tap by visible text or coordinates, scroll, open an app, press back, or send the user the current screen capture. Executes via the GIA accessibility service / floating orb bridge. Call screen_state first when the target is not already known; use this after reading screen content when the user asks you to interact with the phone.',
   schema: {
     type: 'object',
     properties: {

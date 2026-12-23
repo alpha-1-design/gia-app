@@ -87,7 +87,8 @@ class VisionService {
       // forward pass. A previous failure keeps completed files and resumes the
       // rest instead of re-downloading the whole model on the next launch.
       if (!(await isModelInstalled(modelId))) {
-        await downloadModelFiles(modelId, { kind: 'vision' });
+        await downloadModelFiles(modelId, {
+        background: true, kind: 'vision' });
       }
       const mod = await import('@huggingface/transformers');
       const { env, pipeline } = mod as { env?: { backends?: { onnx?: { wasm?: { numThreads?: number } } } }; pipeline: (task: string, modelId: string) => Promise<unknown> };
@@ -118,7 +119,8 @@ class VisionService {
   ): Promise<unknown> {
     if (this.ready(task, modelId)) return this.pipelineCache.get(`${task}:${modelId}`);
     if (!(await isModelInstalled(modelId))) {
-      await downloadModelFiles(modelId, { kind: 'vision', onProgress });
+      await downloadModelFiles(modelId, {
+        background: true, kind: 'vision', onProgress });
     }
     return this.loadPipeline(task, modelId);
   }

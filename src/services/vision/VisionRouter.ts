@@ -169,6 +169,7 @@ class VisionRouter {
       try {
         if (!(await isModelInstalled(localModel.id))) {
           await downloadModelFiles(localModel.id, {
+        background: true,
             kind: 'vision',
             onProgress: (progress: ModelDownloadProgress) => {
               this.modelStatus[localModel.id] = {
@@ -272,6 +273,7 @@ class VisionRouter {
     try {
       if (!(await isModelInstalled(modelId))) {
         await downloadModelFiles(modelId, {
+        background: true,
           kind: 'vision',
           onProgress: (progress: ModelDownloadProgress) => {
             this.modelStatus[modelId] = {

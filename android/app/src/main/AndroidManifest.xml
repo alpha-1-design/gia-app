@@ -208,6 +208,17 @@
                 android:value="floating_screen_orb" />
         </service>
 
+        <!-- Foreground service for on-device model downloads -->
+        <service
+            android:name=".GIADownloadService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="model_download" />
+        </service>
+
         <!-- Persistent floating chat HUD (survives leaving the app) -->
         <service
             android:name=".GIAHudService"

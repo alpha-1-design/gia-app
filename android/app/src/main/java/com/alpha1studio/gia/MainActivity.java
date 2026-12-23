@@ -34,6 +34,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GIACredentialVaultPlugin.class);
         registerPlugin(GIAInAppBrowserPlugin.class);
         registerPlugin(GIAHudPlugin.class);
+        registerPlugin(GIABackgroundDownloadPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

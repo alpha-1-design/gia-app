@@ -36,8 +36,104 @@ const FloatingHud: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const flushRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const tabRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<{
+    which: 'panel' | 'tab';
+    startX: number;
+    startY: number;
+    pointerId: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+  const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 });
+  const [tabOffset, setTabOffset] = useState({ x: 0, y: 0 });
 
   useEffect(() => { if (enabled) setOpen(true); }, [enabled]);
+
+  // The in-app HUD is fixed by default; dragging only adds a user preference
+  // on top. The native overlay is already draggable and saves its own position.
+  useEffect(() => {
+    const load = (key: string, set: (v: { x: number; y: number }) => void) => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { x?: number; y?: number };
+        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') set({ x: parsed.x, y: parsed.y });
+      } catch { /* private mode etc. */ }
+    };
+    load('gia:hud-panel-offset', setPanelOffset);
+    load('gia:hud-tab-offset', setTabOffset);
+  }, []);
+
+  const clampOffset = useCallback((which: 'panel' | 'tab', next: { x: number; y: number }) => {
+    const ref = which === 'panel' ? panelRef.current : tabRef.current;
+    if (!ref) return next;
+    const rect = ref.getBoundingClientRect();
+    const maxX = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxY = Math.max(8, window.innerHeight - rect.height - 8);
+    return {
+      x: Math.min(maxX, Math.max(8, next.x)),
+      y: Math.min(maxY, Math.max(8, next.y)),
+    };
+  }, [panelOffset, tabOffset]);
+
+  useEffect(() => {
+    if (!open) return;
+    const clamp = () => {
+      setPanelOffset(prev => {
+        const next = clampOffset('panel', prev);
+        return next.x === prev.x && next.y === prev.y ? prev : next;
+      });
+      setTabOffset(prev => {
+        const next = clampOffset('tab', prev);
+        return next.x === prev.x && next.y === prev.y ? prev : next;
+      });
+    };
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => window.removeEventListener('resize', clamp);
+  }, [open, clampOffset]);
+
+  const saveOffset = (which: 'panel' | 'tab', offset: { x: number; y: number }) => {
+    try {
+      localStorage.setItem(which === 'panel' ? 'gia:hud-panel-offset' : 'gia:hud-tab-offset', JSON.stringify(offset));
+    } catch { /* ignore */ }
+  };
+
+  const beginDrag = (which: 'panel' | 'tab', event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if ((event.target as HTMLElement).closest('button, input, textarea, select, summary')) return;
+    const ref = which === 'panel' ? panelRef.current : tabRef.current;
+    if (!ref) return;
+    event.preventDefault();
+    dragRef.current = { which, startX: event.clientX, startY: event.clientY, pointerId: event.pointerId, moved: false };
+    try { ref.setPointerCapture(event.pointerId); } catch { /* no-op */ }
+  };
+
+  const moveDrag = (which: 'panel' | 'tab', event: React.PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.which !== which) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
+    if (!drag.moved) return;
+    const current = which === 'panel' ? panelOffset : tabOffset;
+    const next = clampOffset(which, { x: current.x + dx, y: current.y + dy });
+    if (which === 'panel') setPanelOffset(next); else setTabOffset(next);
+  };
+
+  const endDrag = (which: 'panel' | 'tab', _event: React.PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.which !== which) return;
+    try { (which === 'panel' ? panelRef.current : tabRef.current)?.releasePointerCapture(drag.pointerId); } catch { /* no-op */ }
+    if (drag.moved) {
+      suppressClickRef.current = true;
+      const offset = which === 'panel' ? panelOffset : tabOffset;
+      saveOffset(which, offset);
+    }
+    dragRef.current = null;
+  };
 
   const messages = useMemo(() => {
     const session = sessions.find(s => s.id === activeSessionId);
@@ -129,14 +225,16 @@ const FloatingHud: React.FC = () => {
       {open ? (
         <motion.section
           key="hud"
-          initial={{ opacity: 0, y: 24, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 16, scale: 0.98 }}
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.98 }}
           transition={{ type: 'spring', stiffness: 320, damping: 30 }}
           aria-label="GIA floating chat"
-          className="fixed z-[90] flex flex-col overflow-hidden left-3 right-3 sm:left-auto sm:right-4"
+          className="fixed z-[90] flex flex-col overflow-hidden left-3 right-3 sm:left-auto sm:right-4 touch-none select-none"
           style={{
             bottom: 'calc(4.75rem + env(safe-area-inset-bottom))',
+            left: 12,
+            translate: `${panelOffset.x}px ${panelOffset.y}px`,
             width: 'min(100% - 1.5rem, 380px)',
             maxHeight: 'min(62vh, 520px)',
             background: 'var(--gia-surface)',
@@ -145,7 +243,14 @@ const FloatingHud: React.FC = () => {
             boxShadow: '0 24px 60px rgba(0,0,0,0.65)',
           }}
         >
-          <header className="flex items-center gap-2 px-3 py-2 shrink-0" style={{ borderBottom: '1px solid var(--gia-border)' }}>
+          <header
+            className="flex items-center gap-2 px-3 py-2 shrink-0 cursor-grab active:cursor-grabbing"
+            style={{ borderBottom: '1px solid var(--gia-border)', touchAction: 'none', userSelect: 'none' }}
+            onPointerDown={(e) => beginDrag('panel', e)}
+            onPointerMove={(e) => moveDrag('panel', e)}
+            onPointerUp={(e) => endDrag('panel', e)}
+            onPointerCancel={(e) => endDrag('panel', e)}
+          >
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: busy ? 'var(--gia-text)' : 'var(--gia-muted-2)' }} />
             <span className="text-[11px] font-semibold tracking-wide" style={{ color: 'var(--gia-text)' }}>GIA</span>
             <span className="text-[10px]" style={{ color: 'var(--gia-muted)' }}>{busy ? 'working' : 'here'}</span>
@@ -240,11 +345,19 @@ const FloatingHud: React.FC = () => {
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.9 }}
-          onClick={() => { setOpen(true); inputRef.current?.focus(); }}
-          className="fixed z-[90] flex items-center gap-1.5 px-3 py-2 tap-feedback"
+          onClick={() => {
+            if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+            setOpen(true); inputRef.current?.focus();
+          }}
+          onPointerDown={(e) => beginDrag('tab', e)}
+          onPointerMove={(e) => moveDrag('tab', e)}
+          onPointerUp={(e) => endDrag('tab', e)}
+          onPointerCancel={(e) => endDrag('tab', e)}
+          className="fixed z-[90] flex items-center gap-1.5 px-3 py-2 tap-feedback cursor-grab active:cursor-grabbing touch-none select-none"
           style={{
             right: 12,
             bottom: 'calc(4.75rem + env(safe-area-inset-bottom))',
+            translate: `${tabOffset.x}px ${tabOffset.y}px`,
             background: 'var(--gia-surface)',
             border: '1px solid var(--gia-border-2)',
             borderRadius: 9,

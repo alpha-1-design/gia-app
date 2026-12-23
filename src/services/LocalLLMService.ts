@@ -192,6 +192,7 @@ class LocalLLMService {
         if (!(await isModelInstalled(modelId))) {
           this._setStatus(modelId, 'loading');
           await downloadModelFiles(modelId, {
+        background: true,
             kind: 'llm',
             onProgress: (progress: ModelDownloadProgress) => {
               this._publishProgress(modelId, progress);

@@ -43,6 +43,7 @@ import { powerTools } from './powerTools';
 import { ragTools } from './rag';
 import { pdfTools } from './readPdf';
 import { sandboxTools } from './sandbox';
+import { screenStateTools } from './screenState';
 import { securityTools } from './security';
 import { shareTools } from './share';
 import { skillTools } from './skills';
@@ -102,6 +103,7 @@ export function registerAllTools(): void {
     ragTools,
     pdfTools,
     sandboxTools,
+    screenStateTools,
     securityTools,
     shareTools,
     skillTools,

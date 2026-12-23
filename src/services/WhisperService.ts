@@ -96,6 +96,7 @@ class WhisperService {
     try {
       if (!(await isModelInstalled(modelId))) {
         await downloadModelFiles(modelId, {
+        background: true,
           kind: 'speech',
           onProgress: (progress: ModelDownloadProgress) => {
             this._progress = {

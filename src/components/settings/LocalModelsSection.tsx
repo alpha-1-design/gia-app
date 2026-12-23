@@ -132,6 +132,7 @@ export const LocalModelsSection: React.FC = () => {
       <div className="px-3 py-2 rounded-xl text-[11px] leading-relaxed" style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.15)', color: '#86efac' }}>
         <p className="font-medium mb-1">On-Device LLM</p>
         <p>These models run <strong>100% locally on your device</strong> using ONNX runtime. Download a model, load it, then set <strong>local-llm</strong> as your provider in Engine Room.</p>
+        <p className="mt-1">On Android, downloads keep running in the background with a progress notification; a dropped file resumes on the next attempt instead of restarting the model.</p>
       </div>
 
       {/* Device capability summary */}
