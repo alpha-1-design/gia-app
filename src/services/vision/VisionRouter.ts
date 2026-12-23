@@ -304,6 +304,23 @@ class VisionRouter {
     this._emit();
   }
 
+  /** Free one model's pipeline from memory; its downloaded files stay. */
+  async unloadModel(modelId: string): Promise<void> {
+    const model = LOCAL_MODELS.find(m => m.id === modelId);
+    if (!model) return;
+    visionService.unloadModel(model.task, modelId);
+    const installed = isModelDownloadedLocally(modelId);
+    const size = installed ? getModelSizeSync(modelId) : 0;
+    this.modelStatus[modelId] = {
+      ...this.modelStatus[modelId],
+      status: installed ? 'downloaded' : 'not_loaded',
+      progress: undefined,
+      downloadedBytes: size,
+      totalBytes: size,
+    };
+    this._emit();
+  }
+
   async deleteModel(modelId: string): Promise<number> {
     const model = LOCAL_MODELS.find(m => m.id === modelId);
     if (!model) return 0;

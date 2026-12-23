@@ -69,6 +69,11 @@ export const VisionSection: React.FC = () => {
     }
   }, [router, refresh, downloadingModels]);
 
+  const handleUnloadModel = useCallback((modelId: string) => {
+    void router.unloadModel(modelId);
+    refresh();
+  }, [router, refresh]);
+
   const handleDeleteModel = useCallback(async (modelId: string) => {
     const entry = modelStatuses[modelId];
     const bytes = entry.downloadedBytes ?? 0;
@@ -262,20 +267,18 @@ export const VisionSection: React.FC = () => {
                   </td>
                   <td className="py-1.5 pl-2 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      {entry.status !== 'ready' && (
-                        <button
-                          onClick={() => handleDownloadModel(modelId)}
-                          disabled={isDownloading}
-                          className="px-2 py-1 rounded text-[9px] font-medium transition-all"
-                          style={{
-                            background: isDownloading ? 'var(--gia-bg-2)' : 'rgba(168,85,247,0.1)',
-                            color: isDownloading ? 'var(--gia-muted)' : '#a855f7',
-                            border: `1px solid ${isDownloading ? 'var(--gia-border)' : 'rgba(168,85,247,0.2)'}`,
-                          }}
-                        >
-                          {isDownloading ? '...' : entry.status === 'downloaded' ? 'Load' : 'Download'}
-                        </button>
-                      )}
+                      <button
+                        onClick={() => entry.status === 'ready' ? handleUnloadModel(modelId) : handleDownloadModel(modelId)}
+                        disabled={isDownloading}
+                        className="px-2 py-1 rounded text-[9px] font-medium transition-all"
+                        style={{
+                          background: isDownloading ? 'var(--gia-bg-2)' : entry.status === 'ready' ? 'rgba(248,113,113,0.08)' : 'rgba(168,85,247,0.1)',
+                          color: isDownloading ? 'var(--gia-muted)' : entry.status === 'ready' ? '#f87171' : '#a855f7',
+                          border: `1px solid ${isDownloading ? 'var(--gia-border)' : entry.status === 'ready' ? 'rgba(248,113,113,0.2)' : 'rgba(168,85,247,0.2)'}`,
+                        }}
+                      >
+                        {isDownloading ? '...' : entry.status === 'ready' ? 'Unload' : entry.status === 'downloaded' ? 'Load' : 'Download'}
+                      </button>
                       <button
                         onClick={() => handleDeleteModel(modelId)}
                         disabled={isDownloading}
