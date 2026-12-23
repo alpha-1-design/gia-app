@@ -279,16 +279,18 @@ export const VisionSection: React.FC = () => {
                       >
                         {isDownloading ? '...' : entry.status === 'ready' ? 'Unload' : entry.status === 'downloaded' ? 'Load' : 'Download'}
                       </button>
-                      <button
-                        onClick={() => handleDeleteModel(modelId)}
-                        disabled={isDownloading}
-                        title="Delete model files"
-                        aria-label={`Delete ${modelId}`}
-                        className="p-1 rounded text-[9px] transition-all"
-                        style={{ color: '#f87171', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)' }}
-                      >
-                        <Trash2 size={10} />
-                      </button>
+                      {['ready', 'downloaded', 'loading', 'error'].includes(entry.status) && (
+                        <button
+                          onClick={() => handleDeleteModel(modelId)}
+                          disabled={isDownloading}
+                          title="Delete model files"
+                          aria-label={`Delete ${modelId}`}
+                          className="p-1 rounded text-[9px] transition-all"
+                          style={{ color: '#f87171', background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.15)' }}
+                        >
+                          <Trash2 size={10} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

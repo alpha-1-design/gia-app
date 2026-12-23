@@ -338,16 +338,18 @@ export const LocalModelsSection: React.FC = () => {
                     )}
                   </button>
                 )}
-                <button
-                  onClick={() => handleDeleteModel(model.id)}
-                  disabled={isLoading}
-                  title="Delete downloaded model"
-                  aria-label={`Delete ${model.label}`}
-                  className="ml-auto flex items-center gap-1 self-start px-2 py-1.5 rounded text-[10px] font-medium transition-colors"
-                  style={{ background: 'rgba(248,113,113,0.08)', color: '#f87171', border: '1px solid rgba(248,113,113,0.15)' }}
-                >
-                  <Trash2 size={10} /> Delete
-                </button>
+                {(state?.status !== 'not_loaded' || sizes[model.id] > 0) && (
+                  <button
+                    onClick={() => handleDeleteModel(model.id)}
+                    disabled={isLoading}
+                    title="Delete downloaded model"
+                    aria-label={`Delete ${model.label}`}
+                    className="ml-auto flex items-center gap-1 self-start px-2 py-1.5 rounded text-[10px] font-medium transition-colors"
+                    style={{ background: 'rgba(248,113,113,0.08)', color: '#f87171', border: '1px solid rgba(248,113,113,0.15)' }}
+                  >
+                    <Trash2 size={10} /> Delete
+                  </button>
+                )}
               </div>
             </div>
           );
