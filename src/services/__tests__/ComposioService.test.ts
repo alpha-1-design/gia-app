@@ -56,6 +56,32 @@ describe('ComposioService key handling', () => {
     expect((init.headers as Record<string, string>)['x-api-key']).toBe('ck_test_123');
   });
 
+  it('falls back to x-org-api-key when the project-key header is rejected', async () => {
+    composioService.setKey('org_test_123');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      if (headers['x-org-api-key'] === 'org_test_123') return Promise.resolve(jsonResponse({ items: [] }));
+      return Promise.resolve(jsonResponse({ error: { message: 'Invalid API key', status: 401 } }, 401));
+    });
+    const v = await composioService.verifyKey();
+    expect(v.ok).toBe(true);
+    expect(v.mode).toBe('org');
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('falls back to x-user-api-key when the project/org headers are rejected', async () => {
+    composioService.setKey('user_test_123');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      if (headers['x-user-api-key'] === 'user_test_123') return Promise.resolve(jsonResponse({ items: [] }));
+      return Promise.resolve(jsonResponse({ error: { message: 'Invalid API key', status: 401 } }, 401));
+    });
+    const v = await composioService.verifyKey();
+    expect(v.ok).toBe(true);
+    expect(v.mode).toBe('user');
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
   it('fails fast with a clear message (and no request) when no key is saved', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');
     await expect(composioService.listAccounts()).rejects.toThrow(NO_KEY_MESSAGE);

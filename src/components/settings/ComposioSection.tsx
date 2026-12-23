@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, KeyRound, Link2, Loader2, RefreshCw, Search, Unlink } from 'lucide-react';
 import composioService, { type ComposioAccount, type ComposioToolkit, ComposioError } from '../../services/connectors/ComposioService';
 import { useGiaStore } from '../../store/useGiaStore';
@@ -47,6 +47,9 @@ export const ComposioSection: React.FC = () => {
   const [keyState, setKeyState] = useState<KeyState>('unverified');
   const [keyError, setKeyError] = useState<string | undefined>(undefined);
   const [keyInput, setKeyInput] = useState('');
+  const [keyDetail, setKeyDetail] = useState<string | undefined>(undefined);
+  const [showKeyDetail, setShowKeyDetail] = useState(false);
+  const verifiedOnce = useRef(false);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [toolkits, setToolkits] = useState<ComposioToolkit[]>([]);
@@ -72,7 +75,7 @@ export const ComposioSection: React.FC = () => {
 
   // Catalog fetch (only while keyed), re-run on debounced query change.
   useEffect(() => {
-    if (!hasKey) return;
+    if (keyState !== 'verified') return;
     let cancelled = false;
     setLoadingToolkits(true);
     setToolkitError(undefined);
@@ -81,33 +84,61 @@ export const ComposioSection: React.FC = () => {
       .catch(e => { if (!cancelled) setToolkitError(prettyComposioError(e)); })
       .finally(() => { if (!cancelled) setLoadingToolkits(false); });
     return () => { cancelled = true; };
-  }, [hasKey, debouncedQuery]);
+  }, [keyState, debouncedQuery]);
 
   // Connections list + live updates from the service (initiate/disconnect/status change).
   useEffect(() => {
-    if (!hasKey) return;
+    if (keyState !== 'verified') return;
     refreshConnections();
     const unsub = composioService.onAccountsChanged(() => { refreshConnections(); });
     return unsub;
-  }, [hasKey, refreshConnections]);
+  }, [keyState, refreshConnections]);
+
+  // Verify a stored key once on mount and detect project/org/user key type.
+  useEffect(() => {
+    if (!hasKey || verifiedOnce.current) return;
+    verifiedOnce.current = true;
+    let cancelled = false;
+    setKeyState('verifying');
+    composioService.verifyKey().then(v => {
+      if (cancelled) return;
+      if (v.ok) {
+        setKeyState('verified');
+      } else {
+        setKeyState('rejected');
+        setHasKey(false);
+        setKeyError(friendlyKeyError(v.status) ?? `Composio error${v.status ? ` (HTTP ${v.status})` : ''} — check your connection`);
+        setKeyDetail(v.message);
+        if (v.status === 401) composioService.clearKey();
+      }
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSaveKey = async () => {
     const trimmed = keyInput.trim();
     if (!trimmed) return;
     composioService.setKey(trimmed);
     setKeyInput('');
-    setHasKey(true);
     setKeyError(undefined);
+    setKeyDetail(undefined);
+    setShowKeyDetail(false);
     setKeyState('verifying');
-    // Verify against the live API before claiming success — a wrong key must
-    // never show as "connected".
-    const v = await composioService.verifyKey();
+    // Verify the exact pasted key against the live API before claiming success.
+    // Tries project, organization and user key headers so a non-default key
+    // type isn't rejected just because GIA used x-api-key.
+    const v = await composioService.verifyKey(trimmed);
     if (v.ok) {
+      setHasKey(true);
       setKeyState('verified');
       useGiaStore.getState().addNotification('Composio key verified');
     } else {
       setKeyState('rejected');
+      setHasKey(false);
       setKeyError(friendlyKeyError(v.status) ?? `Composio error${v.status ? ` (HTTP ${v.status})` : ''} — check your connection`);
+      setKeyDetail(v.message);
+      if (v.status === 401) composioService.clearKey();
       useGiaStore.getState().addNotification(`Composio key check failed${v.status ? ` (HTTP ${v.status})` : ''}`);
     }
   };
@@ -168,6 +199,28 @@ export const ComposioSection: React.FC = () => {
         </span>
       </div>
 
+      {keyError && (
+        <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/5 p-2">
+          <p className="text-[10px] leading-snug text-red-300">{keyError}</p>
+          {keyDetail && (
+            <div className="mt-1">
+              <button
+                type="button"
+                onClick={() => setShowKeyDetail(v => !v)}
+                className="text-[9px] underline text-zinc-400"
+              >
+                {showKeyDetail ? 'Hide details' : 'Show details'}
+              </button>
+              {showKeyDetail && (
+                <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words text-[9px] text-zinc-400">
+                  {keyDetail}
+                </pre>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {!hasKey ? (
         <div className="flex flex-col gap-2">
           <p className="text-xs leading-relaxed" style={{ color: 'var(--gia-muted)' }}>
@@ -215,9 +268,6 @@ export const ComposioSection: React.FC = () => {
             </button>
           </div>
 
-          {keyError && (
-            <p className="text-[10px] text-red-400 leading-snug break-words">{keyError}</p>
-          )}
 
           {toolkitError && (
             <p className="text-[10px] text-red-400 break-words">{toolkitError}</p>

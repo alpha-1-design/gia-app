@@ -148,6 +148,7 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 
 class ComposioService {
   private listeners = new Set<() => void>();
+  private authMode: 'project' | 'org' | 'user' = 'project';
 
   // ------------------------------------------------------------------ key
 
@@ -167,6 +168,7 @@ class ComposioService {
   setKey(key: string): void {
     const trimmed = key.trim();
     if (!trimmed) return;
+    this.authMode = 'project';
     // setCredential persists to IndexedDB and write-throughs into the native
     // vault, so the key survives reloads and process kills.
     useCredentialStore.getState().setCredential({
@@ -191,11 +193,16 @@ class ComposioService {
 
   // --------------------------------------------------------------- request
 
+  private authHeader(mode: 'project' | 'org' | 'user'): string {
+    return mode === 'org' ? 'x-org-api-key' : mode === 'user' ? 'x-user-api-key' : 'x-api-key';
+  }
+
   private async request<T = unknown>(
     path: string,
     options: { method?: 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH'; body?: unknown; query?: Record<string, string> } = {},
+    auth?: { mode: 'project' | 'org' | 'user'; key?: string },
   ): Promise<T> {
-    const apiKey = this.getKey();
+    const apiKey = auth?.key ?? this.getKey();
     if (!apiKey) throw new ComposioError(NO_KEY_MESSAGE);
 
     const url = new URL(`${BASE_URL}${path}`);
@@ -208,7 +215,7 @@ class ComposioService {
       res = await fetch(url.toString(), {
         method: options.method ?? 'GET',
         headers: {
-          'x-api-key': apiKey,
+          [this.authHeader(auth?.mode ?? this.authMode)]: apiKey,
           ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -241,17 +248,33 @@ class ComposioService {
    * Cheap live validation of the stored key against GET /toolkits?limit=1.
    * The UI must never claim "connected" for a key Composio actually rejects.
    */
-  async verifyKey(): Promise<{ ok: boolean; status?: number; message?: string }> {
-    try {
-      await this.request('/toolkits', { query: { limit: '1' } });
-      return { ok: true };
-    } catch (e) {
-      return {
-        ok: false,
-        status: e instanceof ComposioError ? e.status : undefined,
-        message: e instanceof Error ? e.message : String(e),
-      };
+  /**
+   * Try the stored (or supplied) key with the header its type requires.
+   * GIA only historically sent x-api-key, which rejects user/org keys.
+   */
+  async verifyKey(explicitKey?: string): Promise<{
+    ok: boolean;
+    status?: number;
+    message?: string;
+    mode?: 'project' | 'org' | 'user';
+  }> {
+    const key = explicitKey?.trim() || this.getKey();
+    if (!key) return { ok: false, message: NO_KEY_MESSAGE };
+
+    const modes: Array<'project' | 'org' | 'user'> = Array.from(
+      new Set<'project' | 'org' | 'user'>([this.authMode, 'project', 'org', 'user']),
+    );
+    let last: ComposioError | undefined;
+    for (const mode of modes) {
+      try {
+        await this.request('/toolkits', { query: { limit: '1' } }, { mode, key });
+        this.authMode = mode;
+        return { ok: true, mode };
+      } catch (e) {
+        last = e instanceof ComposioError ? e : new ComposioError(String(e));
+      }
     }
+    return { ok: false, status: last?.status, message: last?.message, mode: this.authMode };
   }
 
   async getToolkits(query?: string): Promise<ComposioToolkit[]> {
