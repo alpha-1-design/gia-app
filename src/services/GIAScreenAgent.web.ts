@@ -44,6 +44,15 @@ export class GIAScreenAgentWeb implements ScreenAgentPlugin {
     return this.capture();
   }
 
+  async ensureAccessibility(): Promise<{ running: boolean; openedSettings: boolean }> {
+    // The web implementation uses the DOM, not the Android accessibility service.
+    return { running: true, openedSettings: false };
+  }
+
+  async isAccessibilityRunning(): Promise<boolean> {
+    return true;
+  }
+
   async getAccessibilityTree(): Promise<{ tree: string; timestamp: number }> {
     return { tree: '{}', timestamp: Date.now() };
   }

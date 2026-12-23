@@ -34,6 +34,8 @@ export interface ScreenCaptureResult {
 export interface ScreenAgentPlugin {
   capture(): Promise<ScreenCaptureResult>;
   getScreenContent(): Promise<ScreenCaptureResult>;
+  ensureAccessibility(): Promise<{ running: boolean; openedSettings: boolean }>;
+  isAccessibilityRunning(): Promise<boolean>;
   getAccessibilityTree(): Promise<{ tree: string; timestamp: number }>;
   performTap(options: { x: number; y: number }): Promise<void>;
   tapText(options: { text: string }): Promise<{ clicked: boolean; foundOn: string; bounds: ScreenElement['bounds'] }>;

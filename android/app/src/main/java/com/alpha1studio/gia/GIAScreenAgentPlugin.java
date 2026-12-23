@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.JsonWriter;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Toast;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -264,6 +265,46 @@ public class GIAScreenAgentPlugin extends Plugin {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Open Accessibility settings when the GIA Screen Agent service is off.
+     * The app cannot grant an accessibility service programmatically; this
+     * hands the user to the system screen and reports the handoff.
+     */
+    @PluginMethod
+    public void ensureAccessibility(PluginCall call) {
+        if (accessibilityService != null && GIAAccessibilityService.isRunning()) {
+            call.resolve();
+            return;
+        }
+        Toast.makeText(getContext(), "GIA needs Accessibility enabled to see your screen. Opening Settings...", Toast.LENGTH_LONG).show();
+        Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean opened = true;
+        try {
+            getContext().startActivity(intent);
+        } catch (Exception e) {
+            opened = false;
+            try {
+                Intent fallback = new Intent(Settings.ACTION_SETTINGS);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(fallback);
+            } catch (Exception ignored) {
+                // The caller still gets a useful rejection below.
+            }
+        }
+        JSObject ret = new JSObject();
+        ret.put("running", false);
+        ret.put("openedSettings", opened);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void isAccessibilityRunning(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("running", accessibilityService != null && GIAAccessibilityService.isRunning());
+        call.resolve(ret);
     }
 
     /**

@@ -1,4 +1,5 @@
 import { executeOrbAction, isOrbActionPayload } from '../OrbControlActions';
+import { ensureScreenAgentAccess } from '../screenAgentPermission';
 import type { Tool } from './types';
 
 /**
@@ -51,6 +52,17 @@ const orbActTool: Tool = {
     try {
       if (!isOrbActionPayload(args)) {
         return { success: false, content: '', error: 'An `action` is required for orb_act.' };
+      }
+      const screenActions = new Set(['tap', 'tap_text', 'scroll', 'go_back', 'send_photo']);
+      if (screenActions.has(String(args.action))) {
+        const accessible = await ensureScreenAgentAccess();
+        if (!accessible) {
+          return {
+            success: false,
+            content: '',
+            error: 'ACCESSIBILITY_REQUIRED: GIA opened Accessibility settings and is waiting for the GIA Screen Agent to be enabled. Enable it, then continue automatically.',
+          };
+        }
       }
       const result = await executeOrbAction(args as Record<string, unknown>, null);
       if (!result) {

@@ -2,20 +2,29 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const capture = vi.fn();
 const getScreenContent = vi.fn();
+const isAccessibilityRunning = vi.fn(async () => true);
+const ensureAccessibility = vi.fn(async () => ({ running: true, openedSettings: false }));
 
 vi.mock('../GIAScreenAgent', () => ({
   GIAScreenAgent: {
     capture: (...args: unknown[]) => capture(...args),
     getScreenContent: (...args: unknown[]) => getScreenContent(...args),
+    isAccessibilityRunning: () => isAccessibilityRunning(),
+    ensureAccessibility: () => ensureAccessibility(),
   },
 }));
 
 import { screenStateTools } from '../tools/screenState';
+import { ensureScreenAgentAccess } from '../screenAgentPermission';
 
 describe('screen_state tool', () => {
   beforeEach(() => {
     capture.mockReset();
     getScreenContent.mockReset();
+    isAccessibilityRunning.mockReset();
+    isAccessibilityRunning.mockResolvedValue(true);
+    ensureAccessibility.mockReset();
+    ensureAccessibility.mockResolvedValue({ running: true, openedSettings: false });
   });
 
   it('returns readable screen text without touching the screen', async () => {
@@ -37,6 +46,19 @@ describe('screen_state tool', () => {
     expect(result.success).toBe(true);
     expect(result.content).toContain('Notifications');
     expect(result.content).toContain('10,20 300x48');
+  });
+
+  it('opens Accessibility settings and continues once the service is enabled', async () => {
+    vi.useFakeTimers();
+    isAccessibilityRunning
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
+    ensureAccessibility.mockResolvedValue({ running: false, openedSettings: true });
+
+    const pending = ensureScreenAgentAccess(2_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(pending).resolves.toBe(true);
+    vi.useRealTimers();
   });
 
   it('surfaces accessibility errors instead of pretending the screen is empty', async () => {
