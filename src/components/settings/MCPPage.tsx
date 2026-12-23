@@ -117,9 +117,6 @@ export const MCPPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <p className="mb-2">{native ? 'On this phone, hosted HTTP/SSE servers work directly. Local stdio servers require the on-device terminal and may be unavailable until the Linux environment is installed.' : 'This browser can connect to hosted HTTP/SSE servers. Local stdio servers require a desktop or configured local runtime.'}</p>
         <p className="mb-2">Open-source MCP servers to try: <strong style={{ color: '#a855f7' }}>Filesystem</strong> (local file access), <strong style={{ color: '#a855f7' }}>GitHub</strong> (repos + issues, hosted by GitHub — needs a personal access token), <strong style={{ color: '#a855f7' }}>Memory</strong> (knowledge graph memory).</p>
         <p className="text-[10px]" style={{ color: 'var(--gia-muted-2)' }}>OAuth-enabled servers support authentication flows. Click "Auth" on any OAuth-configured server to connect via your browser.</p>
-        <p className="text-[10px]" style={{ color: 'var(--gia-muted-2)' }}>
-          <strong>Composio:</strong> use <strong>Settings → Connections → Composio</strong> for GIA's native Composio integration. This page is for external MCP servers (GitHub, filesystem, etc.); the key above is a Bearer token for that server, not a Composio key.
-        </p>
       </div>
 
       {/* Popular Open-Source MCP Servers - Quick Add.
